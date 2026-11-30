@@ -3,6 +3,7 @@ package mx.uady.dominio;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,11 +18,12 @@ public final class GestorTurnos {
     private static final Comparator<Turno> POR_SECUENCIA = Comparator.comparingLong(Turno::secuencia);
 
     private final Map<String, Turno> turnosPorId;
+    private final Map<IdVentanilla, Ventanilla> ventanillas;
     private final Clock reloj;
     private long ultimaSecuencia;
 
     /**
-     * Crea un gestor vacío con el reloj del sistema.
+     * Crea un gestor vacío con las tres ventanillas libres y el reloj del sistema.
      */
     public GestorTurnos() {
         this(Clock.systemDefaultZone());
@@ -38,7 +40,16 @@ public final class GestorTurnos {
         }
         this.reloj = reloj;
         this.turnosPorId = new LinkedHashMap<>();
+        this.ventanillas = crearVentanillasLibres();
         this.ultimaSecuencia = 0L;
+    }
+
+    private static Map<IdVentanilla, Ventanilla> crearVentanillasLibres() {
+        Map<IdVentanilla, Ventanilla> mapa = new EnumMap<>(IdVentanilla.class);
+        for (IdVentanilla id : IdVentanilla.values()) {
+            mapa.put(id, Ventanilla.libre(id));
+        }
+        return mapa;
     }
 
     /**
@@ -88,6 +99,34 @@ public final class GestorTurnos {
         return turnosPorId.values().stream()
                 .filter(turno -> turno.estado() == EstadoTurno.EN_ESPERA)
                 .min(POR_SECUENCIA);
+    }
+
+    /**
+     * Devuelve el estado actual de las tres ventanillas fijas {@code V01}, {@code V02} y {@code V03}
+     * (RF-01, RN-03).
+     *
+     * @return lista inmutable con las tres ventanillas en orden fijo.
+     */
+    public List<Ventanilla> consultarVentanillas() {
+        return List.of(
+                ventanillas.get(IdVentanilla.V01),
+                ventanillas.get(IdVentanilla.V02),
+                ventanillas.get(IdVentanilla.V03)
+        );
+    }
+
+    /**
+     * Consulta una ventanilla específica por su identificador.
+     *
+     * @param idVentanilla identificador de la ventanilla ({@code V01}, {@code V02} o {@code V03}).
+     * @return estado actual de la ventanilla solicitada.
+     * @throws ExcepcionDominio si el identificador es nulo.
+     */
+    public Ventanilla consultarVentanilla(IdVentanilla idVentanilla) {
+        if (idVentanilla == null) {
+            throw new ExcepcionDominio("Debe indicar una ventanilla válida (V01, V02 o V03).");
+        }
+        return ventanillas.get(idVentanilla);
     }
 
     /**

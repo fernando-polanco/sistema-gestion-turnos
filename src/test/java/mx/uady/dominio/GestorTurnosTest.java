@@ -57,6 +57,20 @@ class GestorTurnosTest {
     }
 
     @Test
+    @DisplayName("Consultar las tres ventanillas iniciales las muestra libres en orden fijo")
+    void consultarVentanillasInicialesLibres() {
+        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
+
+        List<Ventanilla> ventanillas = gestor.consultarVentanillas();
+        assertEquals(3, ventanillas.size());
+        assertEquals(IdVentanilla.V01, ventanillas.get(0).id());
+        assertEquals(IdVentanilla.V02, ventanillas.get(1).id());
+        assertEquals(IdVentanilla.V03, ventanillas.get(2).id());
+        assertTrue(ventanillas.stream().allMatch(Ventanilla::estaLibre));
+        assertThrows(ExcepcionDominio.class, () -> gestor.consultarVentanilla(null));
+    }
+
+    @Test
     @DisplayName("Consultar turno valida entradas vacías o nulas")
     void consultarTurnoValidaEntrada() {
         GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
