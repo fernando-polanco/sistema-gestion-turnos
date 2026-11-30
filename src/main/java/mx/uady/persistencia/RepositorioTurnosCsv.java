@@ -15,8 +15,10 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -157,6 +159,91 @@ public class RepositorioTurnosCsv implements TurnoRepository {
     }
 
     /**
+     * Guarda de forma atómica el estado de turnos y secuencia en los archivos CSV.
+     *
+     * @param estado estado persistido que se desea almacenar.
+     * @throws ExcepcionPersistencia si {@code estado} es nulo, inconsistente o ocurre un error
+     *                               durante la preparación, escritura o reemplazo de archivos.
+     */
+    @Override
+    public synchronized void guardar(EstadoPersistido estado) {
+        if (estado == null) {
+            throw new ExcepcionPersistencia("El estado a guardar no puede ser nulo.");
+        }
+
+        try {
+            GestorTurnos.reconstruir(estado.turnos(), estado.ultimaSecuencia());
+        } catch (ExcepcionDominio e) {
+            throw new ExcepcionPersistencia(
+                    "No se puede guardar un estado de turnos inconsistente: " + e.getMessage(), e);
+        }
+
+        List<Turno> turnosOrdenados = estado.turnos().stream()
+                .sorted(POR_SECUENCIA)
+                .toList();
+
+        prepararDirectorioYDestinos();
+
+        Path tempTurnos = null;
+        Path tempSecuencia = null;
+        Path backupTurnos = null;
+        Path backupSecuencia = null;
+        boolean turnosExistia = Files.exists(archivoTurnos);
+        boolean secuenciaExistia = Files.exists(archivoSecuencia);
+        boolean turnosReemplazado = false;
+        boolean secuenciaReemplazado = false;
+
+        try {
+            interceptorGuardado.accept(EtapaGuardado.ANTES_DE_ESCRIBIR_TEMPORALES);
+
+            tempTurnos = Files.createTempFile(directorioDatos, "turnos-", ".csv.tmp");
+            tempSecuencia = Files.createTempFile(directorioDatos, "secuencia-", ".csv.tmp");
+
+            escribirTurnos(tempTurnos, turnosOrdenados);
+            escribirSecuencia(tempSecuencia, estado.ultimaSecuencia());
+
+            interceptorGuardado.accept(EtapaGuardado.DESPUES_DE_ESCRIBIR_TEMPORALES);
+
+            if (turnosExistia) {
+                backupTurnos = Files.createTempFile(directorioDatos, "turnos-", ".csv.bak");
+                Files.copy(archivoTurnos, backupTurnos, StandardCopyOption.REPLACE_EXISTING);
+            }
+            if (secuenciaExistia) {
+                backupSecuencia = Files.createTempFile(directorioDatos, "secuencia-", ".csv.bak");
+                Files.copy(archivoSecuencia, backupSecuencia, StandardCopyOption.REPLACE_EXISTING);
+            }
+
+            moverAtomico(tempTurnos, archivoTurnos);
+            turnosReemplazado = true;
+            interceptorGuardado.accept(EtapaGuardado.DESPUES_DE_APLICAR_TURNOS);
+
+            moverAtomico(tempSecuencia, archivoSecuencia);
+            secuenciaReemplazado = true;
+            interceptorGuardado.accept(EtapaGuardado.DESPUES_DE_APLICAR_SECUENCIA);
+        } catch (IOException | RuntimeException e) {
+            revertirCambios(
+                    e,
+                    turnosReemplazado,
+                    turnosExistia,
+                    backupTurnos,
+                    secuenciaReemplazado,
+                    secuenciaExistia,
+                    backupSecuencia
+            );
+            if (e instanceof ExcepcionPersistencia ep) {
+                throw ep;
+            }
+            throw new ExcepcionPersistencia(
+                    "No se pudo guardar de forma atómica el estado en CSV: " + e.getMessage(), e);
+        } finally {
+            eliminarSilencioso(tempTurnos);
+            eliminarSilencioso(tempSecuencia);
+            eliminarSilencioso(backupTurnos);
+            eliminarSilencioso(backupSecuencia);
+        }
+    }
+
+    /**
      * Verifica que la ruta indicada corresponda a un archivo regular y tenga permisos de lectura.
      *
      * @param archivo       ruta del archivo a validar.
@@ -231,7 +318,7 @@ public class RepositorioTurnosCsv implements TurnoRepository {
      * @param parser parser CSV posicionado sobre el archivo de secuencia.
      * @return representación en texto del valor de secuencia.
      */
-    private String extraerValorSecuencia(CSVParser parser) throws IOException {
+    private String extraerValorSecuencia(CSVParser parser) {
         List<CSVRecord> registros = parser.getRecords();
         if (registros.isEmpty()) {
             throw new ExcepcionPersistencia(
@@ -529,6 +616,90 @@ public class RepositorioTurnosCsv implements TurnoRepository {
              CSVPrinter printer = new CSVPrinter(escritor, formato)) {
             printer.printRecord(ultimaSecuencia);
             printer.flush();
+        }
+    }
+
+    /**
+     * Mueve un archivo hacia su destino intentando un reemplazo atómico y recurriendo a un
+     * movimiento estándar si el sistema de archivos no soporta movimientos atómicos.
+     *
+     * @param origen  ruta del archivo origen.
+     * @param destino ruta del archivo destino.
+     * @throws IOException si falla la operación de mover el archivo.
+     */
+    private void moverAtomico(Path origen, Path destino) throws IOException {
+        try {
+            Files.move(origen, destino, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(origen, destino, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /**
+     * Revierte los archivos de secuencia y turnos que ya hubieran sido reemplazados ante un fallo en {@link #guardar}.
+     *
+     * @param errorOriginal      excepción original que detonó la reversión.
+     * @param turnosReemplazado   indica si {@code turnos.csv} ya fue reemplazado.
+     * @param turnosExistia      indica si {@code turnos.csv} existía previamente.
+     * @param backupTurnos       respaldo temporal de {@code turnos.csv}.
+     * @param secuenciaReemplazado indica si {@code secuencia.csv} ya fue reemplazado.
+     * @param secuenciaExistia   indica si {@code secuencia.csv} existía previamente.
+     * @param backupSecuencia    respaldo temporal de {@code secuencia.csv}.
+     */
+    private void revertirCambios(
+            Exception errorOriginal,
+            boolean turnosReemplazado,
+            boolean turnosExistia,
+            Path backupTurnos,
+            boolean secuenciaReemplazado,
+            boolean secuenciaExistia,
+            Path backupSecuencia
+    ) {
+        if (secuenciaReemplazado) {
+            restaurarArchivo(errorOriginal, archivoSecuencia, secuenciaExistia, backupSecuencia);
+        }
+        if (turnosReemplazado) {
+            restaurarArchivo(errorOriginal, archivoTurnos, turnosExistia, backupTurnos);
+        }
+    }
+
+    /**
+     * Restaura un archivo destino desde su respaldo o lo elimina si no existía antes del guardado.
+     *
+     * @param errorOriginal excepción original a la que se adjuntan errores de reversión como suprimidos.
+     * @param destino       ruta del archivo a restaurar.
+     * @param existiaAntes  indica si el archivo existía antes de iniciar el guardado.
+     * @param backup        ruta del archivo de respaldo.
+     */
+    private void restaurarArchivo(
+            Exception errorOriginal,
+            Path destino,
+            boolean existiaAntes,
+            Path backup
+    ) {
+        try {
+            if (existiaAntes && backup != null && Files.exists(backup)) {
+                moverAtomico(backup, destino);
+            } else {
+                Files.deleteIfExists(destino);
+            }
+        } catch (IOException exReversion) {
+            errorOriginal.addSuppressed(exReversion);
+        }
+    }
+
+    /**
+     * Elimina una ruta de forma segura ignorando errores de entrada/salida.
+     *
+     * @param ruta ruta del archivo temporal o de respaldo a eliminar.
+     */
+    private void eliminarSilencioso(Path ruta) {
+        if (ruta != null) {
+            try {
+                Files.deleteIfExists(ruta);
+            } catch (IOException ignored) {
+                // Limpieza de archivos temporales; no debe ocultar el resultado principal.
+            }
         }
     }
 }
