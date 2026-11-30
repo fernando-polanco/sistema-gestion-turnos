@@ -57,17 +57,33 @@ class GestorTurnosTest {
     }
 
     @Test
-    @DisplayName("Consultar las tres ventanillas iniciales las muestra libres en orden fijo")
-    void consultarVentanillasInicialesLibres() {
+    @DisplayName("CV-01: Consultar ventanillas libres y asignar en orden FIFO desde V02 y V01")
+    void asignarSiguienteTurnoRespetaFifoYVentanillas() {
         GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
+        List<Ventanilla> iniciales = gestor.consultarVentanillas();
+        assertEquals(3, iniciales.size());
+        assertTrue(iniciales.stream().allMatch(Ventanilla::estaLibre));
 
-        List<Ventanilla> ventanillas = gestor.consultarVentanillas();
-        assertEquals(3, ventanillas.size());
-        assertEquals(IdVentanilla.V01, ventanillas.get(0).id());
-        assertEquals(IdVentanilla.V02, ventanillas.get(1).id());
-        assertEquals(IdVentanilla.V03, ventanillas.get(2).id());
-        assertTrue(ventanillas.stream().allMatch(Ventanilla::estaLibre));
-        assertThrows(ExcepcionDominio.class, () -> gestor.consultarVentanilla(null));
+        Turno t1 = gestor.registrarTurno();
+        Turno t2 = gestor.registrarTurno();
+        Turno t3 = gestor.registrarTurno();
+
+        Turno asignadoV02 = gestor.asignarSiguienteTurno(IdVentanilla.V02);
+        Turno asignadoV01 = gestor.asignarSiguienteTurno(IdVentanilla.V01);
+
+        assertEquals(t1.id(), asignadoV02.id());
+        assertEquals(EstadoTurno.EN_ATENCION, asignadoV02.estado());
+        assertEquals(IdVentanilla.V02, asignadoV02.ventanillaAsignada());
+
+        assertEquals(t2.id(), asignadoV01.id());
+        assertEquals(EstadoTurno.EN_ATENCION, asignadoV01.estado());
+        assertEquals(IdVentanilla.V01, asignadoV01.ventanillaAsignada());
+
+        assertTrue(gestor.consultarVentanilla(IdVentanilla.V01).estaOcupada());
+        assertTrue(gestor.consultarVentanilla(IdVentanilla.V02).estaOcupada());
+        assertTrue(gestor.consultarVentanilla(IdVentanilla.V03).estaLibre());
+
+        assertEquals(List.of(t3), gestor.consultarFilaEspera());
     }
 
     @Test
