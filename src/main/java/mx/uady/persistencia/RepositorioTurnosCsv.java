@@ -1,6 +1,7 @@
 package mx.uady.persistencia;
 
 import mx.uady.dominio.EstadoTurno;
+import mx.uady.dominio.ExcepcionDominio;
 import mx.uady.dominio.GestorTurnos;
 import mx.uady.dominio.IdVentanilla;
 import mx.uady.dominio.Turno;
@@ -16,6 +17,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -117,7 +119,13 @@ public class RepositorioTurnosCsv implements TurnoRepository {
 
         long ultimaSecuencia = leerSecuencia();
         List<Turno> turnos = leerTurnos();
-        GestorTurnos.reconstruir(turnos, ultimaSecuencia);
+
+        try {
+            GestorTurnos.reconstruir(turnos, ultimaSecuencia);
+        } catch (ExcepcionDominio e) {
+            throw new ExcepcionPersistencia(
+                    "Los archivos CSV contienen datos inconsistentes: " + e.getMessage(), e);
+        }
 
         return new EstadoPersistido(turnos, ultimaSecuencia);
     }
@@ -132,8 +140,17 @@ public class RepositorioTurnosCsv implements TurnoRepository {
         try (BufferedReader lector = Files.newBufferedReader(archivoSecuencia, ContratoCsv.CODIFICACION);
              CSVParser parser = formato.parse(lector)) {
 
+            validarEncabezados(
+                    parser.getHeaderNames(),
+                    ContratoCsv.ENCABEZADOS_SECUENCIA,
+                    ContratoCsv.ARCHIVO_SECUENCIA
+            );
+
             String valor = extraerValorSecuencia(parser);
-            return Long.parseLong(valor);
+            return parsearEnteroNoNegativo(
+                    valor,
+                    "El valor de 'ultima_secuencia' en '" + ContratoCsv.ARCHIVO_SECUENCIA + "' es inválido"
+            );
         } catch (IOException e) {
             throw new ExcepcionPersistencia(
                     "Error al leer '" + ContratoCsv.ARCHIVO_SECUENCIA + "': " + e.getMessage(), e);
@@ -148,7 +165,23 @@ public class RepositorioTurnosCsv implements TurnoRepository {
      */
     private String extraerValorSecuencia(CSVParser parser) throws IOException {
         List<CSVRecord> registros = parser.getRecords();
+        if (registros.isEmpty()) {
+            throw new ExcepcionPersistencia(
+                    "El archivo '" + ContratoCsv.ARCHIVO_SECUENCIA
+                            + "' no contiene ningún registro de secuencia.");
+        }
+        if (registros.size() > 1) {
+            throw new ExcepcionPersistencia(
+                    "El archivo '" + ContratoCsv.ARCHIVO_SECUENCIA
+                            + "' debe contener exactamente un registro, pero contiene " + registros.size() + ".");
+        }
+
         CSVRecord registro = registros.getFirst();
+        if (!registro.isConsistent() || registro.size() != ContratoCsv.ENCABEZADOS_SECUENCIA.size()) {
+            throw new ExcepcionPersistencia(
+                    "El registro en '" + ContratoCsv.ARCHIVO_SECUENCIA
+                            + "' tiene un número inválido de columnas.");
+        }
         return registro.get(ContratoCsv.ENCABEZADOS_SECUENCIA.getFirst());
     }
 
@@ -161,6 +194,12 @@ public class RepositorioTurnosCsv implements TurnoRepository {
         CSVFormat formato = formatoLectura();
         try (BufferedReader lector = Files.newBufferedReader(archivoTurnos, ContratoCsv.CODIFICACION);
              CSVParser parser = formato.parse(lector)) {
+
+            validarEncabezados(
+                    parser.getHeaderNames(),
+                    ContratoCsv.ENCABEZADOS_TURNOS,
+                    ContratoCsv.ARCHIVO_TURNOS
+            );
 
             List<Turno> turnos = new ArrayList<>();
             for (CSVRecord registro : parser) {
@@ -180,16 +219,188 @@ public class RepositorioTurnosCsv implements TurnoRepository {
      * @return instancia válida de {@link Turno}.
      */
     private Turno parsearTurno(CSVRecord registro) {
-        String id = registro.get("id");
-        long secuencia = Long.parseLong(registro.get("secuencia"));
-        LocalDateTime fechaHora = LocalDateTime.parse(registro.get("fecha_hora_registro"), ContratoCsv.FORMATO_FECHA_HORA);
-        EstadoTurno estado = EstadoTurno.valueOf(registro.get("estado"));
-        String ventanillaStr = registro.get("ventanilla_asignada");
-        IdVentanilla ventanilla = ventanillaStr == null || ventanillaStr.isEmpty()
-                ? null
-                : IdVentanilla.valueOf(ventanillaStr);
+        long numeroRegistro = registro.getRecordNumber();
+        if (!registro.isConsistent() || registro.size() != ContratoCsv.ENCABEZADOS_TURNOS.size()) {
+            throw new ExcepcionPersistencia(
+                    "Registro #" + numeroRegistro + " en '" + ContratoCsv.ARCHIVO_TURNOS
+                            + "' tiene " + registro.size() + " columnas; se esperaban "
+                            + ContratoCsv.ENCABEZADOS_TURNOS.size() + ".");
+        }
 
-        return new Turno(id, secuencia, fechaHora, estado, ventanilla);
+        String id = validarId(registro.get("id"), numeroRegistro);
+        long secuencia = parsearSecuenciaPositiva(registro.get("secuencia"), numeroRegistro);
+        LocalDateTime fechaHora = parsearFechaHora(registro.get("fecha_hora_registro"), numeroRegistro);
+        EstadoTurno estado = parsearEstado(registro.get("estado"), numeroRegistro);
+        IdVentanilla ventanilla = parsearVentanilla(registro.get("ventanilla_asignada"), numeroRegistro);
+
+        try {
+            return new Turno(id, secuencia, fechaHora, estado, ventanilla);
+        } catch (ExcepcionDominio e) {
+            throw new ExcepcionPersistencia(
+                    "Registro #" + numeroRegistro + " en '" + ContratoCsv.ARCHIVO_TURNOS
+                            + "' viola las invariantes del turno: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Valida que el identificador del turno no sea nulo, vacío, contenga espacios extremos ni caracteres de control.
+     *
+     * @param id             identificador leído del CSV.
+     * @param numeroRegistro número de registro en {@code turnos.csv} para contextualizar errores.
+     * @return identificador validado.
+     */
+    private String validarId(String id, long numeroRegistro) {
+        if (id == null || id.isBlank() || !id.equals(id.strip())
+                || id.indexOf('\n') >= 0 || id.indexOf('\r') >= 0 || id.indexOf('\0') >= 0) {
+            throw new ExcepcionPersistencia(
+                    "Registro #" + numeroRegistro + " en '" + ContratoCsv.ARCHIVO_TURNOS
+                            + "' tiene un identificador inválido: '" + id + "'.");
+        }
+        return id;
+    }
+
+    /**
+     * Parsea y valida que el número de secuencia del turno sea un entero positivo mayor que cero.
+     *
+     * @param valor          cadena numérica de secuencia.
+     * @param numeroRegistro número de registro en {@code turnos.csv}.
+     * @return valor de secuencia positivo.
+     */
+    private long parsearSecuenciaPositiva(String valor, long numeroRegistro) {
+        long secuencia = parsearEnteroNoNegativo(
+                valor,
+                "Registro #" + numeroRegistro + " en '" + ContratoCsv.ARCHIVO_TURNOS
+                        + "' tiene una secuencia inválida"
+        );
+        if (secuencia <= 0) {
+            throw new ExcepcionPersistencia(
+                    "Registro #" + numeroRegistro + " en '" + ContratoCsv.ARCHIVO_TURNOS
+                            + "' debe tener una secuencia mayor que cero (valor: " + secuencia + ").");
+        }
+        return secuencia;
+    }
+
+    /**
+     * Parsea una cadena de dígitos ASCII como un entero {@code long} no negativo.
+     *
+     * @param valor       cadena a parsear.
+     * @param prefijoError prefijo descriptivo para el mensaje de excepción.
+     * @return valor {@code long} parseado.
+     */
+    private long parsearEnteroNoNegativo(String valor, String prefijoError) {
+        if (valor == null || valor.isEmpty() || !sonDigitosAscii(valor)) {
+            throw new ExcepcionPersistencia(prefijoError + ": '" + valor + "'.");
+        }
+        try {
+            return Long.parseLong(valor);
+        } catch (NumberFormatException e) {
+            throw new ExcepcionPersistencia(prefijoError + ": '" + valor + "'.", e);
+        }
+    }
+
+    /**
+     * Comprueba si todos los caracteres de la cadena son dígitos ASCII entre {@code '0'} y {@code '9'}.
+     *
+     * @param valor cadena a evaluar.
+     * @return {@code true} si la cadena contiene únicamente dígitos ASCII; {@code false} en caso contrario.
+     */
+    private boolean sonDigitosAscii(String valor) {
+        for (int i = 0; i < valor.length(); i++) {
+            char c = valor.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Parsea y valida la fecha y hora de registro conforme al formato definido en {@link ContratoCsv}.
+     *
+     * @param valor          representación textual de la fecha y hora.
+     * @param numeroRegistro número de registro en {@code turnos.csv}.
+     * @return instancia {@link LocalDateTime} resultante.
+     */
+    private LocalDateTime parsearFechaHora(String valor, long numeroRegistro) {
+        if (valor == null || valor.isBlank() || !valor.equals(valor.strip())) {
+            throw new ExcepcionPersistencia(
+                    "Registro #" + numeroRegistro + " en '" + ContratoCsv.ARCHIVO_TURNOS
+                            + "' tiene una fecha/hora vacía o malformada: '" + valor + "'.");
+        }
+        try {
+            return LocalDateTime.parse(valor, ContratoCsv.FORMATO_FECHA_HORA);
+        } catch (DateTimeParseException e) {
+            throw new ExcepcionPersistencia(
+                    "Registro #" + numeroRegistro + " en '" + ContratoCsv.ARCHIVO_TURNOS
+                            + "' tiene una fecha/hora inválida: '" + valor + "'.", e);
+        }
+    }
+
+    /**
+     * Parsea el nombre del estado del turno hacia el enum {@link EstadoTurno}.
+     *
+     * @param valor          nombre del estado leído del CSV.
+     * @param numeroRegistro número de registro en {@code turnos.csv}.
+     * @return valor correspondiente de {@link EstadoTurno}.
+     */
+    private EstadoTurno parsearEstado(String valor, long numeroRegistro) {
+        if (valor == null || valor.isEmpty()) {
+            throw new ExcepcionPersistencia(
+                    "Registro #" + numeroRegistro + " en '" + ContratoCsv.ARCHIVO_TURNOS
+                            + "' tiene el estado vacío.");
+        }
+        for (EstadoTurno estado : EstadoTurno.values()) {
+            if (estado.name().equals(valor)) {
+                return estado;
+            }
+        }
+        throw new ExcepcionPersistencia(
+                "Registro #" + numeroRegistro + " en '" + ContratoCsv.ARCHIVO_TURNOS
+                        + "' tiene un estado desconocido: '" + valor + "'.");
+    }
+
+    /**
+     * Parsea la ventanilla asignada desde su representación textual, devolviendo {@code null} si está vacía.
+     *
+     * @param valor          nombre de la ventanilla leído del CSV.
+     * @param numeroRegistro número de registro en {@code turnos.csv}.
+     * @return instancia de {@link IdVentanilla} o {@code null} si no hay ventanilla asignada.
+     */
+    private IdVentanilla parsearVentanilla(String valor, long numeroRegistro) {
+        if (valor == null || valor.isEmpty()) {
+            return null;
+        }
+        for (IdVentanilla id : IdVentanilla.values()) {
+            if (id.name().equals(valor)) {
+                return id;
+            }
+        }
+        throw new ExcepcionPersistencia(
+                "Registro #" + numeroRegistro + " en '" + ContratoCsv.ARCHIVO_TURNOS
+                        + "' tiene una ventanilla inválida: '" + valor + "'.");
+    }
+
+    /**
+     * Verifica que los encabezados leídos coincidan exactamente con los encabezados esperados del contrato.
+     *
+     * @param encabezadosLeidos   lista de encabezados obtenidos del parser CSV.
+     * @param encabezadosEsperados lista de encabezados requeridos.
+     * @param nombreArchivo        nombre del archivo CSV para mensajes de error.
+     */
+    private void validarEncabezados(
+            List<String> encabezadosLeidos,
+            List<String> encabezadosEsperados,
+            String nombreArchivo
+    ) {
+        if (encabezadosLeidos == null || encabezadosLeidos.isEmpty()) {
+            throw new ExcepcionPersistencia(
+                    "El archivo '" + nombreArchivo + "' está vacío o carece de encabezados CSV.");
+        }
+        if (!encabezadosLeidos.equals(encabezadosEsperados)) {
+            throw new ExcepcionPersistencia(
+                    "Los encabezados de '" + nombreArchivo + "' no cumplen el contrato esperado. "
+                            + "Esperados: " + encabezadosEsperados + ", encontrados: " + encabezadosLeidos + ".");
+        }
     }
 
     /**
