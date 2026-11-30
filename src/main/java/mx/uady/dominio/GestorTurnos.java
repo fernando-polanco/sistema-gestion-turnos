@@ -66,6 +66,19 @@ public final class GestorTurnos {
     }
 
     /**
+     * Devuelve la fila actual de turnos en estado {@link EstadoTurno#EN_ESPERA}
+     * ordenados ascendentemente por secuencia de llegada (RF-03, RN-01, RN-02).
+     *
+     * @return lista inmutable de turnos en espera en orden FIFO.
+     */
+    public List<Turno> consultarFilaEspera() {
+        return turnosPorId.values().stream()
+                .filter(turno -> turno.estado() == EstadoTurno.EN_ESPERA)
+                .sorted(POR_SECUENCIA)
+                .toList();
+    }
+
+    /**
      * Busca un turno por su identificador.
      *
      * @param idTurno identificador del turno.

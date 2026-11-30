@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -37,6 +38,9 @@ class GestorTurnosTest {
         assertEquals("T-003", t3.id());
         assertEquals(3L, t3.secuencia());
         assertEquals(3L, gestor.ultimaSecuencia());
+
+        List<Turno> fila = gestor.consultarFilaEspera();
+        assertEquals(List.of(t1, t2, t3), fila);
     }
 
     @Test
