@@ -163,6 +163,28 @@ public final class GestorTurnos {
     }
 
     /**
+     * Finaliza la atención del turno actualmente asignado a la ventanilla indicada,
+     * cambiándolo a {@link EstadoTurno#ATENDIDO} y liberando la ventanilla (RF-06, RN-08).
+     *
+     * @param idVentanilla ventanilla cuya atención se desea finalizar.
+     * @return turno actualizado en estado {@link EstadoTurno#ATENDIDO}.
+     */
+    public Turno finalizarAtencion(IdVentanilla idVentanilla) {
+        Ventanilla ventanilla = consultarVentanilla(idVentanilla);
+        if (ventanilla.estaLibre()) {
+            throw new ExcepcionDominio(
+                    "La ventanilla " + idVentanilla
+                            + " está libre y no tiene un turno en atención para finalizar.");
+        }
+
+        Turno turnoEnVentanilla = ventanilla.turnoActual();
+        Turno atendido = turnoEnVentanilla.finalizarAtencion();
+        turnosPorId.put(atendido.id(), atendido);
+        ventanillas.put(idVentanilla, Ventanilla.libre(idVentanilla));
+        return atendido;
+    }
+
+    /**
      * Busca un turno por su identificador.
      *
      * @param idTurno identificador del turno.

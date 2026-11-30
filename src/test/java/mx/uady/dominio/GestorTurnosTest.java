@@ -119,6 +119,27 @@ class GestorTurnosTest {
     }
 
     @Test
+    @DisplayName("CV-04: Finalizar atención libera la ventanilla y permite asignar el siguiente turno")
+    void finalizarAtencionLiberaVentanillaYPermiteNuevaAsignacion() {
+        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
+        Turno t1 = gestor.registrarTurno();
+        Turno t2 = gestor.registrarTurno();
+
+        gestor.asignarSiguienteTurno(IdVentanilla.V02);
+        Turno finalizado = gestor.finalizarAtencion(IdVentanilla.V02);
+
+        assertEquals(t1.id(), finalizado.id());
+        assertEquals(EstadoTurno.ATENDIDO, finalizado.estado());
+        assertEquals(IdVentanilla.V02, finalizado.ventanillaAsignada());
+        assertTrue(gestor.consultarVentanilla(IdVentanilla.V02).estaLibre());
+
+        Turno siguienteAsignado = gestor.asignarSiguienteTurno(IdVentanilla.V02);
+        assertEquals(t2.id(), siguienteAsignado.id());
+        assertEquals(EstadoTurno.EN_ATENCION, siguienteAsignado.estado());
+        assertTrue(gestor.consultarFilaEspera().isEmpty());
+    }
+
+    @Test
     @DisplayName("Consultar turno valida entradas vacías o nulas")
     void consultarTurnoValidaEntrada() {
         GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
