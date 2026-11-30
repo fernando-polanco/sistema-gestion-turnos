@@ -164,10 +164,13 @@ public final class GestorTurnos {
 
     /**
      * Finaliza la atención del turno actualmente asignado a la ventanilla indicada,
-     * cambiándolo a {@link EstadoTurno#ATENDIDO} y liberando la ventanilla (RF-06, RN-08).
+     * cambiándolo a {@link EstadoTurno#ATENDIDO} y liberando la ventanilla (RF-06, RF-07, RN-08).
+     *
+     * <p>Si la operación es rechazada, no se modifica ningún turno ni ventanilla.</p>
      *
      * @param idVentanilla ventanilla cuya atención se desea finalizar.
      * @return turno actualizado en estado {@link EstadoTurno#ATENDIDO}.
+     * @throws ExcepcionDominio si la ventanilla es nula, está libre o presenta inconsistencia.
      */
     public Turno finalizarAtencion(IdVentanilla idVentanilla) {
         Ventanilla ventanilla = consultarVentanilla(idVentanilla);
@@ -178,7 +181,16 @@ public final class GestorTurnos {
         }
 
         Turno turnoEnVentanilla = ventanilla.turnoActual();
-        Turno atendido = turnoEnVentanilla.finalizarAtencion();
+        Turno turnoRegistrado = turnosPorId.get(turnoEnVentanilla.id());
+        if (turnoRegistrado == null
+                || turnoRegistrado.estado() != EstadoTurno.EN_ATENCION
+                || !idVentanilla.equals(turnoRegistrado.ventanillaAsignada())) {
+            throw new ExcepcionDominio(
+                    "El turno " + turnoEnVentanilla.id()
+                            + " no está activo en la ventanilla " + idVentanilla + ".");
+        }
+
+        Turno atendido = turnoRegistrado.finalizarAtencion();
         turnosPorId.put(atendido.id(), atendido);
         ventanillas.put(idVentanilla, Ventanilla.libre(idVentanilla));
         return atendido;

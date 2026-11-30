@@ -10,6 +10,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -137,6 +138,23 @@ class GestorTurnosTest {
         assertEquals(t2.id(), siguienteAsignado.id());
         assertEquals(EstadoTurno.EN_ATENCION, siguienteAsignado.estado());
         assertTrue(gestor.consultarFilaEspera().isEmpty());
+    }
+
+    @Test
+    @DisplayName("Rechazar finalización en ventanilla libre o nula sin modificar el resto del sistema")
+    void rechazarFinalizacionInvalidaSinAlterarEstado() {
+        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
+        Turno t1 = gestor.registrarTurno();
+        gestor.asignarSiguienteTurno(IdVentanilla.V01);
+
+        ExcepcionDominio errorLibre = assertThrows(ExcepcionDominio.class,
+                () -> gestor.finalizarAtencion(IdVentanilla.V02));
+        assertTrue(errorLibre.getMessage().contains("V02"));
+        assertThrows(ExcepcionDominio.class, () -> gestor.finalizarAtencion(null));
+
+        assertTrue(gestor.consultarVentanilla(IdVentanilla.V01).estaOcupada());
+        assertEquals(t1.id(), gestor.consultarVentanilla(IdVentanilla.V01).turnoActual().id());
+        assertFalse(gestor.consultarVentanilla(IdVentanilla.V02).estaOcupada());
     }
 
     @Test
