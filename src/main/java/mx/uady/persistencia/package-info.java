@@ -1,8 +1,9 @@
 /**
  * Capa de persistencia del Sistema de Gestión de Turnos Universitarios (SGT).
  *
- * <p>Contendrá el puerto de repositorio y su implementación local en CSV
- * (escritura atómica, validación al cargar y conservación de secuencias).
- * Depende del dominio y no de la interfaz gráfica.</p>
+ * <p>Define el puerto {@link mx.uady.persistencia.TurnoRepository}, el contrato CSV
+ * ({@link mx.uady.persistencia.ContratoCsv}) y su adaptador local en CSV
+ * ({@link mx.uady.persistencia.RepositorioTurnosCsv}) con validación estricta,
+ * escritura atómica y conservación de secuencias en la carpeta {@code datos/}.</p>
  */
 package mx.uady.persistencia;
