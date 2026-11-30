@@ -1,10 +1,13 @@
 .idea/
 *.iml
+.vscode/
 
 .DS_Store
+Thumbs.db
 
 target/
 out/
+*.log
 
 JIRA.md
 REQUISITOS.md
