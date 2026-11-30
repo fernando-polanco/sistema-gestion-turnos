@@ -14,6 +14,7 @@ import org.apache.commons.csv.DuplicateHeaderMode;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -64,6 +65,12 @@ public class RepositorioTurnosCsv implements TurnoRepository {
      * @param interceptorGuardado consumidor invocado en cada etapa crítica del guardado.
      */
     public RepositorioTurnosCsv(Path directorioDatos, Consumer<EtapaGuardado> interceptorGuardado) {
+        if (directorioDatos == null) {
+            throw new ExcepcionPersistencia("El directorio de datos CSV no puede ser nulo.");
+        }
+        if (interceptorGuardado == null) {
+            throw new ExcepcionPersistencia("El interceptor de guardado no puede ser nulo.");
+        }
         this.directorioDatos = directorioDatos;
         this.archivoTurnos = directorioDatos.resolve(ContratoCsv.ARCHIVO_TURNOS);
         this.archivoSecuencia = directorioDatos.resolve(ContratoCsv.ARCHIVO_SECUENCIA);
@@ -109,6 +116,10 @@ public class RepositorioTurnosCsv implements TurnoRepository {
         if (!Files.exists(directorioDatos)) {
             return EstadoPersistido.vacio();
         }
+        if (!Files.isDirectory(directorioDatos)) {
+            throw new ExcepcionPersistencia(
+                    "La ruta configurada para persistencia no es un directorio válido: " + directorioDatos);
+        }
 
         boolean existeTurnos = Files.exists(archivoTurnos);
         boolean existeSecuencia = Files.exists(archivoSecuencia);
@@ -116,6 +127,21 @@ public class RepositorioTurnosCsv implements TurnoRepository {
         if (!existeTurnos && !existeSecuencia) {
             return EstadoPersistido.vacio();
         }
+        if (!existeTurnos) {
+            throw new ExcepcionPersistencia(
+                    "Falta el archivo '" + ContratoCsv.ARCHIVO_TURNOS
+                            + "' aunque existe '" + ContratoCsv.ARCHIVO_SECUENCIA
+                            + "'. No se sobrescribirán los datos existentes.");
+        }
+        if (!existeSecuencia) {
+            throw new ExcepcionPersistencia(
+                    "Falta el archivo '" + ContratoCsv.ARCHIVO_SECUENCIA
+                            + "' aunque existe '" + ContratoCsv.ARCHIVO_TURNOS
+                            + "'. No se sobrescribirán los datos existentes.");
+        }
+
+        validarArchivoLegible(archivoTurnos, ContratoCsv.ARCHIVO_TURNOS);
+        validarArchivoLegible(archivoSecuencia, ContratoCsv.ARCHIVO_SECUENCIA);
 
         long ultimaSecuencia = leerSecuencia();
         List<Turno> turnos = leerTurnos();
@@ -128,6 +154,48 @@ public class RepositorioTurnosCsv implements TurnoRepository {
         }
 
         return new EstadoPersistido(turnos, ultimaSecuencia);
+    }
+
+    /**
+     * Verifica que la ruta indicada corresponda a un archivo regular y tenga permisos de lectura.
+     *
+     * @param archivo       ruta del archivo a validar.
+     * @param nombreArchivo nombre lógico del archivo para mensajes de error.
+     */
+    private void validarArchivoLegible(Path archivo, String nombreArchivo) {
+        if (!Files.isRegularFile(archivo)) {
+            throw new ExcepcionPersistencia(
+                    "La ruta '" + nombreArchivo + "' no corresponde a un archivo regular válido.");
+        }
+        if (!Files.isReadable(archivo)) {
+            throw new ExcepcionPersistencia(
+                    "No se tienen permisos de lectura sobre el archivo '" + nombreArchivo + "'.");
+        }
+    }
+
+    /**
+     * Crea el directorio de datos si no existe y valida que las rutas destino no sean directorios.
+     */
+    private void prepararDirectorioYDestinos() {
+        try {
+            if (Files.exists(directorioDatos) && !Files.isDirectory(directorioDatos)) {
+                throw new ExcepcionPersistencia(
+                        "La ruta de almacenamiento no es un directorio válido: " + directorioDatos);
+            }
+            Files.createDirectories(directorioDatos);
+            if (Files.exists(archivoTurnos) && Files.isDirectory(archivoTurnos)) {
+                throw new ExcepcionPersistencia(
+                        "No se puede escribir '" + ContratoCsv.ARCHIVO_TURNOS + "' porque es un directorio.");
+            }
+            if (Files.exists(archivoSecuencia) && Files.isDirectory(archivoSecuencia)) {
+                throw new ExcepcionPersistencia(
+                        "No se puede escribir '" + ContratoCsv.ARCHIVO_SECUENCIA + "' porque es un directorio.");
+            }
+        } catch (IOException e) {
+            throw new ExcepcionPersistencia(
+                    "No se pudo preparar el directorio de persistencia '" + directorioDatos + "': "
+                            + e.getMessage(), e);
+        }
     }
 
     /**
@@ -151,7 +219,7 @@ public class RepositorioTurnosCsv implements TurnoRepository {
                     valor,
                     "El valor de 'ultima_secuencia' en '" + ContratoCsv.ARCHIVO_SECUENCIA + "' es inválido"
             );
-        } catch (IOException e) {
+        } catch (IOException | UncheckedIOException | IllegalArgumentException | IllegalStateException e) {
             throw new ExcepcionPersistencia(
                     "Error al leer '" + ContratoCsv.ARCHIVO_SECUENCIA + "': " + e.getMessage(), e);
         }
@@ -206,7 +274,7 @@ public class RepositorioTurnosCsv implements TurnoRepository {
                 turnos.add(parsearTurno(registro));
             }
             return turnos;
-        } catch (IOException e) {
+        } catch (IOException | UncheckedIOException | IllegalArgumentException | IllegalStateException e) {
             throw new ExcepcionPersistencia(
                     "Error al leer '" + ContratoCsv.ARCHIVO_TURNOS + "': " + e.getMessage(), e);
         }
