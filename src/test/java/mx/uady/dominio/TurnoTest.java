@@ -6,8 +6,10 @@ import org.junit.jupiter.api.Test;
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("Pruebas del modelo de dominio Turno y sus estados")
 class TurnoTest {
@@ -44,5 +46,55 @@ class TurnoTest {
                 () -> new Turno("T-001", 1L, FECHA_BASE, EstadoTurno.EN_ATENCION, null));
         assertThrows(ExcepcionDominio.class,
                 () -> new Turno("T-001", 1L, FECHA_BASE, EstadoTurno.ATENDIDO, null));
+    }
+
+    @Test
+    @DisplayName("Transiciones válidas preservan inmutabilidad del turno original")
+    void transicionesValidasPreservanInmutabilidad() {
+        Turno enEspera = Turno.registrar("T-001", 1L, FECHA_BASE);
+        Turno enAtencion = enEspera.iniciarAtencion(IdVentanilla.V02);
+
+        assertNotSame(enEspera, enAtencion);
+        assertEquals(EstadoTurno.EN_ESPERA, enEspera.estado());
+        assertNull(enEspera.ventanillaAsignada());
+        assertEquals(EstadoTurno.EN_ATENCION, enAtencion.estado());
+        assertEquals(IdVentanilla.V02, enAtencion.ventanillaAsignada());
+
+        Turno atendido = enAtencion.finalizarAtencion();
+        assertNotSame(enAtencion, atendido);
+        assertEquals(EstadoTurno.EN_ATENCION, enAtencion.estado());
+        assertEquals(EstadoTurno.ATENDIDO, atendido.estado());
+        assertEquals(IdVentanilla.V02, atendido.ventanillaAsignada());
+
+        Turno otroEnEspera = Turno.registrar("T-002", 2L, FECHA_BASE);
+        Turno cancelado = otroEnEspera.cancelar();
+        assertEquals(EstadoTurno.EN_ESPERA, otroEnEspera.estado());
+        assertEquals(EstadoTurno.CANCELADO, cancelado.estado());
+        assertNull(cancelado.ventanillaAsignada());
+    }
+
+    @Test
+    @DisplayName("Rechazar transiciones inválidas según el ciclo de vida del turno")
+    void rechazaTransicionesInvalidas() {
+        Turno enEspera = Turno.registrar("T-001", 1L, FECHA_BASE);
+        Turno enAtencion = enEspera.iniciarAtencion(IdVentanilla.V01);
+        Turno atendido = enAtencion.finalizarAtencion();
+        Turno cancelado = Turno.registrar("T-002", 2L, FECHA_BASE).cancelar();
+
+        assertThrows(ExcepcionDominio.class, () -> enEspera.iniciarAtencion(null));
+        assertThrows(ExcepcionDominio.class, enEspera::finalizarAtencion);
+
+        assertThrows(ExcepcionDominio.class, () -> enAtencion.iniciarAtencion(IdVentanilla.V02));
+        assertThrows(ExcepcionDominio.class, enAtencion::cancelar);
+
+        assertTrue(atendido.estado().esTerminal());
+        assertThrows(ExcepcionDominio.class, () -> atendido.iniciarAtencion(IdVentanilla.V01));
+        assertThrows(ExcepcionDominio.class, atendido::finalizarAtencion);
+        assertThrows(ExcepcionDominio.class, atendido::cancelar);
+
+        assertTrue(cancelado.estado().esTerminal());
+        assertThrows(ExcepcionDominio.class, () -> cancelado.iniciarAtencion(IdVentanilla.V01));
+        assertThrows(ExcepcionDominio.class, cancelado::finalizarAtencion);
+        assertThrows(ExcepcionDominio.class, cancelado::cancelar);
     }
 }

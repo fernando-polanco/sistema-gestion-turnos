@@ -40,4 +40,44 @@ public enum EstadoTurno {
     public boolean esTerminal() {
         return this == ATENDIDO || this == CANCELADO;
     }
+
+    /**
+     * Indica si es válido transicionar desde este estado hacia {@code destino}.
+     *
+     * @param destino estado objetivo de la transición.
+     * @return {@code true} si la transición está permitida por las reglas de negocio.
+     */
+    public boolean puedeTransicionarA(EstadoTurno destino) {
+        if (destino == null) {
+            return false;
+        }
+        return switch (this) {
+            case EN_ESPERA -> destino == EN_ATENCION || destino == CANCELADO;
+            case EN_ATENCION -> destino == ATENDIDO;
+            case ATENDIDO, CANCELADO -> false;
+        };
+    }
+
+    /**
+     * Valida de forma centralizada la transición desde este estado hacia {@code destino}.
+     *
+     * @param idTurno identificador del turno involucrado, para mensajes claros.
+     * @param destino estado objetivo solicitado.
+     * @throws ExcepcionDominio si la transición no está permitida.
+     */
+    public void validarTransicion(String idTurno, EstadoTurno destino) {
+        if (destino == null) {
+            throw new ExcepcionDominio("El estado destino del turno " + idTurno + " no puede ser nulo.");
+        }
+        if (!puedeTransicionarA(destino)) {
+            if (esTerminal()) {
+                throw new ExcepcionDominio(
+                        "El turno " + idTurno + " se encuentra en estado terminal '" + etiqueta
+                                + "' y no puede cambiar a '" + destino.etiqueta + "'.");
+            }
+            throw new ExcepcionDominio(
+                    "No se puede cambiar el turno " + idTurno + " de '" + etiqueta
+                            + "' a '" + destino.etiqueta + "'.");
+        }
+    }
 }
