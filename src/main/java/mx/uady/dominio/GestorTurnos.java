@@ -1,0 +1,80 @@
+package mx.uady.dominio;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Motor del dominio que gestiona el registro de turnos, la cola única FIFO
+ * y las tres ventanillas fijas (V01–V03).
+ */
+public final class GestorTurnos {
+
+    private static final Comparator<Turno> POR_SECUENCIA = Comparator.comparingLong(Turno::secuencia);
+
+    private final Map<String, Turno> turnosPorId;
+    private final Clock reloj;
+    private long ultimaSecuencia;
+
+    /**
+     * Crea un gestor vacío con el reloj del sistema.
+     */
+    public GestorTurnos() {
+        this(Clock.systemDefaultZone());
+    }
+
+    /**
+     * Crea un gestor vacío con un reloj configurable.
+     *
+     * @param reloj fuente de fecha y hora para los registros.
+     */
+    public GestorTurnos(Clock reloj) {
+        if (reloj == null) {
+            throw new ExcepcionDominio("El reloj del gestor de turnos es obligatorio.");
+        }
+        this.reloj = reloj;
+        this.turnosPorId = new LinkedHashMap<>();
+        this.ultimaSecuencia = 0L;
+    }
+
+    /**
+     * Registra un nuevo turno con fecha/hora actual y estado inicial {@link EstadoTurno#EN_ESPERA}.
+     *
+     * @return turno recién registrado.
+     */
+    public Turno registrarTurno() {
+        long nuevaSecuencia = ++ultimaSecuencia;
+        String nuevoId = "T-" + nuevaSecuencia;
+        Turno nuevoTurno = Turno.registrar(nuevoId, nuevaSecuencia, LocalDateTime.now(reloj));
+        turnosPorId.put(nuevoTurno.id(), nuevoTurno);
+        return nuevoTurno;
+    }
+
+    /**
+     * Busca un turno por su identificador.
+     *
+     * @param idTurno identificador del turno.
+     * @return turno encontrado o vacío si no existe.
+     */
+    public Optional<Turno> consultarTurno(String idTurno) {
+        if (idTurno == null || idTurno.isBlank()) {
+            throw new ExcepcionDominio("El identificador del turno no puede estar vacío.");
+        }
+        return Optional.ofNullable(turnosPorId.get(idTurno.strip()));
+    }
+
+    /**
+     * Devuelve todos los turnos registrados en el sistema ordenados por secuencia ascendente.
+     *
+     * @return lista inmutable de todos los turnos.
+     */
+    public List<Turno> consultarTurnos() {
+        return turnosPorId.values().stream()
+                .sorted(POR_SECUENCIA)
+                .toList();
+    }
+}
