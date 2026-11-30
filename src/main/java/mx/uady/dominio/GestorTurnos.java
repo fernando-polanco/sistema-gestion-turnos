@@ -79,6 +79,18 @@ public final class GestorTurnos {
     }
 
     /**
+     * Selecciona sin modificar el estado el siguiente turno pendiente según orden FIFO
+     * (menor secuencia en espera).
+     *
+     * @return siguiente turno en espera, o vacío si la fila está vacía.
+     */
+    public Optional<Turno> obtenerSiguienteEnEspera() {
+        return turnosPorId.values().stream()
+                .filter(turno -> turno.estado() == EstadoTurno.EN_ESPERA)
+                .min(POR_SECUENCIA);
+    }
+
+    /**
      * Busca un turno por su identificador.
      *
      * @param idTurno identificador del turno.

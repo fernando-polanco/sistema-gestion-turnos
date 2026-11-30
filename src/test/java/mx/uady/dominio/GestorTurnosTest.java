@@ -44,6 +44,19 @@ class GestorTurnosTest {
     }
 
     @Test
+    @DisplayName("Seleccionar siguiente en espera elige el turno de menor secuencia aunque compartan hora")
+    void seleccionarSiguienteEligeMenorSecuencia() {
+        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
+        assertTrue(gestor.obtenerSiguienteEnEspera().isEmpty());
+
+        Turno t1 = gestor.registrarTurno();
+        gestor.registrarTurno();
+        gestor.registrarTurno();
+
+        assertEquals(t1, gestor.obtenerSiguienteEnEspera().orElseThrow());
+    }
+
+    @Test
     @DisplayName("Consultar turno valida entradas vacías o nulas")
     void consultarTurnoValidaEntrada() {
         GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
