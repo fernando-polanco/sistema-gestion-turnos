@@ -1,0 +1,10 @@
+.idea/
+*.iml
+
+.DS_Store
+
+target/
+out/
+
+JIRA.md
+REQUISITOS.md
