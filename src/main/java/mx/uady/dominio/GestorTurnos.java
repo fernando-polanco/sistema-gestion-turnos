@@ -131,10 +131,14 @@ public final class GestorTurnos {
 
     /**
      * Asigna el siguiente turno en espera (menor secuencia) a una ventanilla libre
-     * e inicia inmediatamente su atención (RF-04, RN-06).
+     * e inicia inmediatamente su atención (RF-04, RF-05, RN-04, RN-05, RN-06, RN-10).
+     *
+     * <p>Si la operación es rechazada, el estado de los turnos, la fila y las ventanillas
+     * permanece completamente inalterado.</p>
      *
      * @param idVentanilla ventanilla libre desde la que se solicita la asignación.
      * @return turno actualizado en estado {@link EstadoTurno#EN_ATENCION}.
+     * @throws ExcepcionDominio si la ventanilla es nula, está ocupada o no hay turnos en espera.
      */
     public Turno asignarSiguienteTurno(IdVentanilla idVentanilla) {
         Ventanilla ventanilla = consultarVentanilla(idVentanilla);
@@ -146,6 +150,11 @@ public final class GestorTurnos {
 
         Turno siguiente = obtenerSiguienteEnEspera().orElseThrow(() ->
                 new ExcepcionDominio("No hay turnos en espera disponibles para asignar."));
+
+        if (estaAsignadoEnAlgunaVentanilla(siguiente.id())) {
+            throw new ExcepcionDominio(
+                    "El turno " + siguiente.id() + " ya se encuentra asignado a otra ventanilla.");
+        }
 
         Turno enAtencion = siguiente.iniciarAtencion(idVentanilla);
         turnosPorId.put(enAtencion.id(), enAtencion);
@@ -185,5 +194,11 @@ public final class GestorTurnos {
      */
     public long ultimaSecuencia() {
         return ultimaSecuencia;
+    }
+
+    private boolean estaAsignadoEnAlgunaVentanilla(String idTurno) {
+        return ventanillas.values().stream()
+                .filter(Ventanilla::estaOcupada)
+                .anyMatch(ventanilla -> ventanilla.turnoActual().id().equals(idTurno));
     }
 }

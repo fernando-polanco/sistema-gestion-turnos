@@ -87,6 +87,38 @@ class GestorTurnosTest {
     }
 
     @Test
+    @DisplayName("CV-02 y CV-03: Rechazar asignaciones con fila vacía, ventanilla ocupada o entrada nula")
+    void rechazarAsignacionesInvalidasSinAlterarEstado() {
+        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
+
+        ExcepcionDominio errorColaVacia = assertThrows(ExcepcionDominio.class,
+                () -> gestor.asignarSiguienteTurno(IdVentanilla.V01));
+        assertTrue(errorColaVacia.getMessage().contains("No hay turnos en espera"));
+        assertTrue(gestor.consultarVentanillas().stream().allMatch(Ventanilla::estaLibre));
+
+        Turno t1 = gestor.registrarTurno();
+        Turno t2 = gestor.registrarTurno();
+        Turno t3 = gestor.registrarTurno();
+        Turno t4 = gestor.registrarTurno();
+
+        gestor.asignarSiguienteTurno(IdVentanilla.V01);
+        gestor.asignarSiguienteTurno(IdVentanilla.V02);
+        gestor.asignarSiguienteTurno(IdVentanilla.V03);
+
+        ExcepcionDominio errorOcupada = assertThrows(ExcepcionDominio.class,
+                () -> gestor.asignarSiguienteTurno(IdVentanilla.V02));
+        assertTrue(errorOcupada.getMessage().contains("V02"));
+        assertTrue(errorOcupada.getMessage().contains(t2.id()));
+
+        assertThrows(ExcepcionDominio.class, () -> gestor.asignarSiguienteTurno(null));
+
+        assertEquals(t1.id(), gestor.consultarVentanilla(IdVentanilla.V01).turnoActual().id());
+        assertEquals(t2.id(), gestor.consultarVentanilla(IdVentanilla.V02).turnoActual().id());
+        assertEquals(t3.id(), gestor.consultarVentanilla(IdVentanilla.V03).turnoActual().id());
+        assertEquals(List.of(t4), gestor.consultarFilaEspera());
+    }
+
+    @Test
     @DisplayName("Consultar turno valida entradas vacías o nulas")
     void consultarTurnoValidaEntrada() {
         GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
