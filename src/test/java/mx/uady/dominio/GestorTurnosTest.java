@@ -45,16 +45,19 @@ class GestorTurnosTest {
     }
 
     @Test
-    @DisplayName("Seleccionar siguiente en espera elige el turno de menor secuencia aunque compartan hora")
-    void seleccionarSiguienteEligeMenorSecuencia() {
-        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
-        assertTrue(gestor.obtenerSiguienteEnEspera().isEmpty());
+    @DisplayName("El orden FIFO se determina por secuencia incluso con reloj fijo e IDs desordenados")
+    void ordenFifoDependeDeSecuenciaYNoDeRelojNiId() {
+        LocalDateTime mismaHora = LocalDateTime.of(2026, 11, 29, 10, 0);
+        Turno t10 = Turno.registrar("T-010", 1L, mismaHora);
+        Turno t2 = Turno.registrar("T-002", 2L, mismaHora);
+        Turno t1 = Turno.registrar("T-001", 3L, mismaHora);
+        Turno cancelado = Turno.registrar("T-000", 4L, mismaHora).cancelar();
 
-        Turno t1 = gestor.registrarTurno();
-        gestor.registrarTurno();
-        gestor.registrarTurno();
+        GestorTurnos gestor = GestorTurnos.reconstruir(List.of(t1, t2, t10, cancelado), 4L, RELOJ_FIJO);
 
-        assertEquals(t1, gestor.obtenerSiguienteEnEspera().orElseThrow());
+        List<Turno> fila = gestor.consultarFilaEspera();
+        assertEquals(List.of(t10, t2, t1), fila);
+        assertEquals(t10, gestor.obtenerSiguienteEnEspera().orElseThrow());
     }
 
     @Test
@@ -155,6 +158,43 @@ class GestorTurnosTest {
         assertTrue(gestor.consultarVentanilla(IdVentanilla.V01).estaOcupada());
         assertEquals(t1.id(), gestor.consultarVentanilla(IdVentanilla.V01).turnoActual().id());
         assertFalse(gestor.consultarVentanilla(IdVentanilla.V02).estaOcupada());
+    }
+
+    @Test
+    @DisplayName("Reconstruir el dominio conserva secuencias e impide conflictos de asignación")
+    void reconstruirValidaIntegridadYNoReutilizaSecuencias() {
+        LocalDateTime fecha = LocalDateTime.now(RELOJ_FIJO);
+        Turno atendido = Turno.registrar("T-001", 1L, fecha)
+                .iniciarAtencion(IdVentanilla.V01)
+                .finalizarAtencion();
+        Turno enAtencion = Turno.registrar("T-002", 2L, fecha)
+                .iniciarAtencion(IdVentanilla.V03);
+        Turno enEspera = Turno.registrar("T-004", 4L, fecha);
+
+        GestorTurnos reconstruido = GestorTurnos.reconstruir(
+                List.of(atendido, enAtencion, enEspera), 4L, RELOJ_FIJO);
+
+        assertTrue(reconstruido.consultarVentanilla(IdVentanilla.V01).estaLibre());
+        assertTrue(reconstruido.consultarVentanilla(IdVentanilla.V03).estaOcupada());
+        assertEquals(List.of(enEspera), reconstruido.consultarFilaEspera());
+
+        Turno nuevo = reconstruido.registrarTurno();
+        assertEquals("T-005", nuevo.id());
+        assertEquals(5L, nuevo.secuencia());
+
+        Turno conflictoA = Turno.registrar("T-010", 10L, fecha).iniciarAtencion(IdVentanilla.V01);
+        Turno conflictoB = Turno.registrar("T-011", 11L, fecha).iniciarAtencion(IdVentanilla.V01);
+        assertThrows(ExcepcionDominio.class,
+                () -> GestorTurnos.reconstruir(List.of(conflictoA, conflictoB), 11L));
+
+        Turno secuenciaFueraDeRango = Turno.registrar("T-012", 12L, fecha);
+        assertThrows(ExcepcionDominio.class,
+                () -> GestorTurnos.reconstruir(List.of(secuenciaFueraDeRango), 5L));
+
+        Turno dup1 = Turno.registrar("T-001", 1L, fecha);
+        Turno dup2 = Turno.registrar("T-001", 2L, fecha);
+        assertThrows(ExcepcionDominio.class,
+                () -> GestorTurnos.reconstruir(List.of(dup1, dup2), 2L));
     }
 
     @Test

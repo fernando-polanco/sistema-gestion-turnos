@@ -2,6 +2,7 @@ package mx.uady.dominio;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -11,7 +12,11 @@ import java.util.Optional;
 
 /**
  * Motor del dominio que gestiona el registro de turnos, la cola única FIFO
- * y las tres ventanillas fijas (V01–V03).
+ * y la asignación y finalización de atención en las tres ventanillas fijas (V01–V03).
+ *
+ * <p>Garantiza todas las invariantes de negocio: orden FIFO por secuencia monotónica,
+ * unicidad de identificadores y secuencias, máximo un turno en atención por ventanilla,
+ * un turno asignado como máximo a una ventanilla e integridad ante operaciones rechazadas.</p>
  */
 public final class GestorTurnos {
 
@@ -30,7 +35,7 @@ public final class GestorTurnos {
     }
 
     /**
-     * Crea un gestor vacío con un reloj configurable.
+     * Crea un gestor vacío con un reloj configurable (útil para pruebas deterministas).
      *
      * @param reloj fuente de fecha y hora para los registros.
      */
@@ -42,6 +47,96 @@ public final class GestorTurnos {
         this.turnosPorId = new LinkedHashMap<>();
         this.ventanillas = crearVentanillasLibres();
         this.ultimaSecuencia = 0L;
+    }
+
+    private GestorTurnos(
+            Map<String, Turno> turnosPorId,
+            Map<IdVentanilla, Ventanilla> ventanillas,
+            long ultimaSecuencia,
+            Clock reloj
+    ) {
+        this.turnosPorId = turnosPorId;
+        this.ventanillas = ventanillas;
+        this.ultimaSecuencia = ultimaSecuencia;
+        this.reloj = reloj;
+    }
+
+    /**
+     * Reconstruye el estado del dominio validando todas las invariantes de integridad.
+     *
+     * @param turnos          colección de turnos recuperados.
+     * @param ultimaSecuencia último número secuencial emitido (no debe reutilizarse).
+     * @return instancia consistente de {@link GestorTurnos}.
+     * @throws ExcepcionDominio si existen datos inválidos o inconsistencias entre turnos y ventanillas.
+     */
+    public static GestorTurnos reconstruir(Collection<Turno> turnos, long ultimaSecuencia) {
+        return reconstruir(turnos, ultimaSecuencia, Clock.systemDefaultZone());
+    }
+
+    /**
+     * Reconstruye el estado del dominio con un reloj específico y validación estricta.
+     *
+     * @param turnos          colección de turnos recuperados.
+     * @param ultimaSecuencia último número secuencial emitido.
+     * @param reloj           fuente de fecha y hora para nuevos registros.
+     * @return instancia consistente de {@link GestorTurnos}.
+     * @throws ExcepcionDominio si existen duplicados, secuencias inválidas o conflictos de ventanilla.
+     */
+    public static GestorTurnos reconstruir(
+            Collection<Turno> turnos,
+            long ultimaSecuencia,
+            Clock reloj
+    ) {
+        if (turnos == null) {
+            throw new ExcepcionDominio("La colección de turnos para reconstruir no puede ser nula.");
+        }
+        if (ultimaSecuencia < 0) {
+            throw new ExcepcionDominio("La última secuencia no puede ser negativa.");
+        }
+        if (reloj == null) {
+            throw new ExcepcionDominio("El reloj del gestor de turnos es obligatorio.");
+        }
+
+        Map<String, Turno> turnosCargados = new LinkedHashMap<>();
+        Map<Long, String> idPorSecuencia = new LinkedHashMap<>();
+        Map<IdVentanilla, Ventanilla> ventanillasCargadas = crearVentanillasLibres();
+
+        for (Turno turno : turnos) {
+            if (turno == null) {
+                throw new ExcepcionDominio("No se permiten turnos nulos al reconstruir el dominio.");
+            }
+            if (turnosCargados.containsKey(turno.id())) {
+                throw new ExcepcionDominio(
+                        "Identificador de turno duplicado al reconstruir: " + turno.id() + ".");
+            }
+            if (idPorSecuencia.containsKey(turno.secuencia())) {
+                throw new ExcepcionDominio(
+                        "Secuencia duplicada (" + turno.secuencia() + ") para los turnos "
+                                + idPorSecuencia.get(turno.secuencia()) + " y " + turno.id() + ".");
+            }
+            if (turno.secuencia() > ultimaSecuencia) {
+                throw new ExcepcionDominio(
+                        "La secuencia del turno " + turno.id() + " (" + turno.secuencia()
+                                + ") supera la última secuencia registrada (" + ultimaSecuencia + ").");
+            }
+
+            turnosCargados.put(turno.id(), turno);
+            idPorSecuencia.put(turno.secuencia(), turno.id());
+
+            if (turno.estado() == EstadoTurno.EN_ATENCION) {
+                IdVentanilla idVentanilla = turno.ventanillaAsignada();
+                Ventanilla actual = ventanillasCargadas.get(idVentanilla);
+                if (actual.estaOcupada()) {
+                    throw new ExcepcionDominio(
+                            "Conflicto de integridad: la ventanilla " + idVentanilla
+                                    + " tiene más de un turno en atención ("
+                                    + actual.turnoActual().id() + " y " + turno.id() + ").");
+                }
+                ventanillasCargadas.put(idVentanilla, Ventanilla.ocupada(idVentanilla, turno));
+            }
+        }
+
+        return new GestorTurnos(turnosCargados, ventanillasCargadas, ultimaSecuencia, reloj);
     }
 
     private static Map<IdVentanilla, Ventanilla> crearVentanillasLibres() {
