@@ -42,16 +42,27 @@ public final class GestorTurnos {
     }
 
     /**
-     * Registra un nuevo turno con fecha/hora actual y estado inicial {@link EstadoTurno#EN_ESPERA}.
+     * Registra un nuevo turno con identificador único, secuencia creciente, fecha/hora actual
+     * y estado inicial {@link EstadoTurno#EN_ESPERA} (RF-02, RN-01, RN-02).
      *
-     * @return turno recién registrado.
+     * @return turno recién creado e incorporado al final de la cola.
      */
     public Turno registrarTurno() {
-        long nuevaSecuencia = ++ultimaSecuencia;
-        String nuevoId = "T-" + nuevaSecuencia;
+        long nuevaSecuencia = ultimaSecuencia + 1;
+        String nuevoId = formatearId(nuevaSecuencia);
+        while (turnosPorId.containsKey(nuevoId)) {
+            nuevaSecuencia++;
+            nuevoId = formatearId(nuevaSecuencia);
+        }
+
         Turno nuevoTurno = Turno.registrar(nuevoId, nuevaSecuencia, LocalDateTime.now(reloj));
+        ultimaSecuencia = nuevaSecuencia;
         turnosPorId.put(nuevoTurno.id(), nuevoTurno);
         return nuevoTurno;
+    }
+
+    private static String formatearId(long secuencia) {
+        return String.format("T-%03d", secuencia);
     }
 
     /**
@@ -59,6 +70,7 @@ public final class GestorTurnos {
      *
      * @param idTurno identificador del turno.
      * @return turno encontrado o vacío si no existe.
+     * @throws ExcepcionDominio si el identificador es nulo o vacío.
      */
     public Optional<Turno> consultarTurno(String idTurno) {
         if (idTurno == null || idTurno.isBlank()) {
@@ -76,5 +88,14 @@ public final class GestorTurnos {
         return turnosPorId.values().stream()
                 .sorted(POR_SECUENCIA)
                 .toList();
+    }
+
+    /**
+     * Devuelve el último número secuencial utilizado por el motor.
+     *
+     * @return última secuencia generada ({@code 0} si aún no se registran turnos).
+     */
+    public long ultimaSecuencia() {
+        return ultimaSecuencia;
     }
 }
