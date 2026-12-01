@@ -34,34 +34,67 @@ class RepositorioTurnosCsvTest {
     private static final Clock RELOJ_FIJO = Clock.fixed(Instant.parse("2026-11-29T16:00:00Z"), ZONA);
     private static final String ENCABEZADO_TURNOS =
             "id,secuencia,fecha_hora_registro,estado,ventanilla_asignada\n";
+    private static final String SECUENCIA_INICIAL = "ultima_secuencia\n0\n";
 
     @TempDir
     Path tempDir;
 
     @Test
-    @DisplayName("El repositorio por defecto apunta a datos/ en la raíz del proyecto y carga limpiamente")
+    @DisplayName("El repositorio por defecto apunta a datos/ en la raíz del proyecto")
     void configuracionPorDefectoApuntaACarpetaDatos() {
         RepositorioTurnosCsv repositorio = new RepositorioTurnosCsv();
 
         assertEquals(Path.of("datos"), repositorio.directorioDatos());
         assertEquals(Path.of("datos", "turnos.csv"), repositorio.archivoTurnos());
         assertEquals(Path.of("datos", "secuencia.csv"), repositorio.archivoSecuencia());
-
-        GestorTurnos gestorInicial = repositorio.cargarGestor();
-        assertTrue(gestorInicial.consultarTurnos().isEmpty());
-        assertEquals(0L, gestorInicial.ultimaSecuencia());
     }
 
     @Test
-    @DisplayName("Arranque limpio sin archivos ni carpeta previa devuelve estado vacío sin crear archivos")
-    void arranqueLimpioSinArchivosPrevios() {
+    @DisplayName("Primera ejecución sin carpeta ni archivos crea datos/, turnos.csv y secuencia.csv en estado vacío")
+    void primeraEjecucionCreaCarpetaYArchivosBaseVacios() throws IOException {
         Path directorioInexistente = tempDir.resolve("datos-nuevos");
-        RepositorioTurnosCsv repositorio = new RepositorioTurnosCsv(directorioInexistente);
+        RepositorioTurnosCsv repoDesdeCero = new RepositorioTurnosCsv(directorioInexistente);
 
-        EstadoPersistido cargado = repositorio.cargar();
+        EstadoPersistido cargado = repoDesdeCero.cargar();
         assertTrue(cargado.turnos().isEmpty());
         assertEquals(0L, cargado.ultimaSecuencia());
-        assertFalse(Files.exists(directorioInexistente));
+        assertTrue(Files.isDirectory(directorioInexistente));
+        assertTrue(Files.isRegularFile(repoDesdeCero.archivoTurnos()));
+        assertTrue(Files.isRegularFile(repoDesdeCero.archivoSecuencia()));
+        assertEquals(ENCABEZADO_TURNOS, Files.readString(repoDesdeCero.archivoTurnos(), StandardCharsets.UTF_8));
+        assertEquals(SECUENCIA_INICIAL, Files.readString(repoDesdeCero.archivoSecuencia(), StandardCharsets.UTF_8));
+        assertSinTemporalesNiRespaldos(directorioInexistente);
+
+        EstadoPersistido recargado = repoDesdeCero.cargar();
+        assertTrue(recargado.turnos().isEmpty());
+        assertEquals(0L, recargado.ultimaSecuencia());
+
+        Path directorioVacioExistente = tempDir.resolve("datos-vacios");
+        Files.createDirectories(directorioVacioExistente);
+        RepositorioTurnosCsv repoCarpetaVacia = new RepositorioTurnosCsv(directorioVacioExistente);
+
+        EstadoPersistido cargadoCarpetaVacia = repoCarpetaVacia.cargar();
+        assertTrue(cargadoCarpetaVacia.turnos().isEmpty());
+        assertEquals(0L, cargadoCarpetaVacia.ultimaSecuencia());
+        assertEquals(ENCABEZADO_TURNOS, Files.readString(repoCarpetaVacia.archivoTurnos(), StandardCharsets.UTF_8));
+        assertEquals(SECUENCIA_INICIAL, Files.readString(repoCarpetaVacia.archivoSecuencia(), StandardCharsets.UTF_8));
+        assertSinTemporalesNiRespaldos(directorioVacioExistente);
+    }
+
+    @Test
+    @DisplayName("Si falla la inicialización automática de la primera ejecución no quedan archivos huérfanos")
+    void falloEnInicializacionDePrimeraEjecucionNoDejaArchivosHuerfanos() throws IOException {
+        Path directorioFallo = tempDir.resolve("datos-fallo-inicio");
+        RepositorioTurnosCsv repoConFallo = new RepositorioTurnosCsv(directorioFallo, etapa -> {
+            if (etapa == EtapaGuardado.DESPUES_DE_APLICAR_TURNOS) {
+                throw new UncheckedIOException(new IOException("Fallo simulado en inicialización"));
+            }
+        });
+
+        assertThrows(ExcepcionPersistencia.class, repoConFallo::cargar);
+        assertFalse(Files.exists(repoConFallo.archivoTurnos()));
+        assertFalse(Files.exists(repoConFallo.archivoSecuencia()));
+        assertSinTemporalesNiRespaldos(directorioFallo);
     }
 
     @Test
@@ -170,7 +203,12 @@ class RepositorioTurnosCsvTest {
     void rechazaCsvCorruptosOMalformadosSinSobrescribir() throws IOException {
         RepositorioTurnosCsv repositorio = new RepositorioTurnosCsv(tempDir);
 
-        // 1. Archivo turnos.csv vacío (0 bytes)
+        // 1. Ambos archivos vacíos (0 bytes) o solo turnos.csv vacío (0 bytes)
+        escribirCrudos(repositorio, "", "");
+        assertThrows(ExcepcionPersistencia.class, repositorio::cargar);
+        assertEquals("", Files.readString(repositorio.archivoTurnos(), StandardCharsets.UTF_8));
+        assertEquals("", Files.readString(repositorio.archivoSecuencia(), StandardCharsets.UTF_8));
+
         escribirCrudos(repositorio, "", "ultima_secuencia\n1\n");
         assertThrows(ExcepcionPersistencia.class, repositorio::cargar);
         assertEquals("", Files.readString(repositorio.archivoTurnos(), StandardCharsets.UTF_8));
@@ -219,6 +257,18 @@ class RepositorioTurnosCsvTest {
                     "Debió rechazar fila inválida: " + fila);
             assertEquals(contenido, Files.readString(repositorio.archivoTurnos(), StandardCharsets.UTF_8));
         }
+
+        // 7. Ruta de archivo CSV reemplazada por un directorio
+        Path dirConArchivoComoCarpeta = tempDir.resolve("datos-archivo-directorio");
+        Files.createDirectories(dirConArchivoComoCarpeta.resolve(ContratoCsv.ARCHIVO_TURNOS));
+        Files.writeString(
+                dirConArchivoComoCarpeta.resolve(ContratoCsv.ARCHIVO_SECUENCIA),
+                SECUENCIA_INICIAL,
+                StandardCharsets.UTF_8
+        );
+        RepositorioTurnosCsv repoArchivoEsDirectorio = new RepositorioTurnosCsv(dirConArchivoComoCarpeta);
+        assertThrows(ExcepcionPersistencia.class, repoArchivoEsDirectorio::cargar);
+        assertTrue(Files.isDirectory(repoArchivoEsDirectorio.archivoTurnos()));
     }
 
     @Test
@@ -327,6 +377,8 @@ class RepositorioTurnosCsvTest {
         EstadoPersistido recuperado = new RepositorioTurnosCsv(directorioNuevo).cargar();
         assertTrue(recuperado.turnos().isEmpty());
         assertEquals(0L, recuperado.ultimaSecuencia());
+        assertTrue(Files.isRegularFile(repositorioConFallo.archivoTurnos()));
+        assertTrue(Files.isRegularFile(repositorioConFallo.archivoSecuencia()));
     }
 
     @Test
