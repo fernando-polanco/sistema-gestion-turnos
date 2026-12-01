@@ -32,21 +32,22 @@
 
             <HBox alignment="CENTER_LEFT" spacing="12.0">
                 <VBox spacing="2.0">
-                    <Label text="Sistema de Gestión de Turnos Universitarios (SGT)" styleClass="titulo-principal"/>
-                    <Label text="Cola única FIFO · Ventanillas fijas V01, V02 y V03" styleClass="subtitulo"/>
+                    <Label text="Sistema de GestiĂłn de Turnos Universitarios (SGT)" styleClass="titulo-principal"/>
+                    <Label text="Cola Ăşnica FIFO Â· Ventanillas fijas V01, V02 y V03" styleClass="subtitulo"/>
                 </VBox>
                 <Region HBox.hgrow="ALWAYS"/>
             </HBox>
 
             <HBox spacing="8.0" alignment="CENTER_LEFT" styleClass="barra-navegacion">
-                <Label text="Módulos:" styleClass="etiqueta-nav"/>
+                <Label text="MĂłdulos:" styleClass="etiqueta-nav"/>
                 <Button fx:id="btnNavVentanillas" text="Ventanillas" onAction="#alIrAVentanillas" styleClass="boton-nav"/>
-                <Button fx:id="btnNavRegistro" text="Registro y cancelación" onAction="#alIrARegistro" styleClass="boton-nav"/>
+                <Button fx:id="btnNavRegistro" text="Registro y cancelaciĂłn" onAction="#alIrARegistro" styleClass="boton-nav"/>
                 <Button fx:id="btnNavFila" text="Fila de espera" onAction="#alIrAFila" styleClass="boton-nav"/>
+                <Button fx:id="btnNavHistorial" text="Historial" onAction="#alIrAHistorial" styleClass="boton-nav"/>
             </HBox>
 
             <HBox fx:id="bannerMensaje" alignment="CENTER_LEFT" spacing="10.0" styleClass="banner-mensaje, banner-info">
-                <Label fx:id="lblTipoMensaje" text="INFORMACIÓN" styleClass="badge-mensaje"/>
+                <Label fx:id="lblTipoMensaje" text="INFORMACIĂ“N" styleClass="badge-mensaje"/>
                 <Label fx:id="lblMensajeOperacion" text="Sistema listo para operar." wrapText="true" HBox.hgrow="ALWAYS"/>
             </HBox>
         </VBox>
@@ -54,11 +55,107 @@
 
     <center>
         <TabPane fx:id="tabPrincipal" tabClosingPolicy="UNAVAILABLE" styleClass="tabs-principales">
-            <Tab fx:id="tabOperacion" text="Operación, Ventanillas y Fila">
+            <Tab fx:id="tabOperacion" text="OperaciĂłn, Ventanillas y Fila">
                 <VBox spacing="14.0" styleClass="contenido-tab">
                     <padding>
                         <Insets top="14.0" right="18.0" bottom="16.0" left="18.0"/>
                     </padding>
+
+                    <VBox fx:id="seccionVentanillas" spacing="8.0" styleClass="panel-modulo">
+                        <Label text="Ventanillas de atenciĂłn (V01 â€“ V03)" styleClass="titulo-modulo"/>
+                        <HBox spacing="14.0">
+                            <VBox fx:id="cardV01" spacing="8.0" HBox.hgrow="ALWAYS" styleClass="tarjeta-ventanilla, ventanilla-libre">
+                                <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                    <Label text="V01" styleClass="nombre-ventanilla"/>
+                                    <Region HBox.hgrow="ALWAYS"/>
+                                    <Label fx:id="lblEstadoV01" text="Libre" styleClass="badge-estado, estado-libre"/>
+                                </HBox>
+                                <Label fx:id="lblTurnoV01" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
+                                <HBox spacing="8.0">
+                                    <Button fx:id="btnAsignarV01" text="Asignar siguiente" onAction="#alAsignarV01"
+                                            maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
+                                    <Button fx:id="btnFinalizarV01" text="Finalizar" onAction="#alFinalizarV01"
+                                            styleClass="boton-acento"/>
+                                </HBox>
+                            </VBox>
+
+                            <VBox fx:id="cardV02" spacing="8.0" HBox.hgrow="ALWAYS" styleClass="tarjeta-ventanilla, ventanilla-libre">
+                                <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                    <Label text="V02" styleClass="nombre-ventanilla"/>
+                                    <Region HBox.hgrow="ALWAYS"/>
+                                    <Label fx:id="lblEstadoV02" text="Libre" styleClass="badge-estado, estado-libre"/>
+                                </HBox>
+                                <Label fx:id="lblTurnoV02" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
+                                <HBox spacing="8.0">
+                                    <Button fx:id="btnAsignarV02" text="Asignar siguiente" onAction="#alAsignarV02"
+                                            maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
+                                    <Button fx:id="btnFinalizarV02" text="Finalizar" onAction="#alFinalizarV02"
+                                            styleClass="boton-acento"/>
+                                </HBox>
+                            </VBox>
+
+                            <VBox fx:id="cardV03" spacing="8.0" HBox.hgrow="ALWAYS" styleClass="tarjeta-ventanilla, ventanilla-libre">
+                                <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                    <Label text="V03" styleClass="nombre-ventanilla"/>
+                                    <Region HBox.hgrow="ALWAYS"/>
+                                    <Label fx:id="lblEstadoV03" text="Libre" styleClass="badge-estado, estado-libre"/>
+                                </HBox>
+                                <Label fx:id="lblTurnoV03" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
+                                <HBox spacing="8.0">
+                                    <Button fx:id="btnAsignarV03" text="Asignar siguiente" onAction="#alAsignarV03"
+                                            maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
+                                    <Button fx:id="btnFinalizarV03" text="Finalizar" onAction="#alFinalizarV03"
+                                            styleClass="boton-acento"/>
+                                </HBox>
+                            </VBox>
+                        </HBox>
+                    </VBox>
+
+                    <HBox fx:id="seccionRegistro" spacing="14.0" alignment="CENTER_LEFT" styleClass="panel-modulo">
+                        <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                            <Label text="Registrar nuevo turno" styleClass="titulo-modulo"/>
+                            <HBox spacing="10.0" alignment="CENTER_LEFT">
+                                <Button fx:id="btnRegistrarTurno" text="Registrar turno" onAction="#alRegistrarTurno"
+                                        styleClass="boton-primario"/>
+                                <Label fx:id="lblUltimoRegistro" text="Ăšltimo turno registrado: â€”" styleClass="texto-secundario"/>
+                            </HBox>
+                        </VBox>
+
+                        <Separator orientation="VERTICAL"/>
+
+                        <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                            <Label text="Cancelar turno pendiente por ID" styleClass="titulo-modulo"/>
+                            <HBox spacing="10.0" alignment="CENTER_LEFT">
+                                <TextField fx:id="txtIdCancelar" promptText="Ej. T-001 (o seleccione de la fila)"
+                                           HBox.hgrow="ALWAYS" styleClass="campo-texto"/>
+                                <Button fx:id="btnCancelarTurno" text="Cancelar" onAction="#alCancelarTurno"
+                                        styleClass="boton-peligro"/>
+                            </HBox>
+                        </VBox>
+                    </HBox>
+
+                    <VBox fx:id="seccionFila" spacing="8.0" VBox.vgrow="ALWAYS" styleClass="panel-modulo">
+                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                            <Label text="Fila de espera (orden FIFO por secuencia)" styleClass="titulo-modulo"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="lblConteoFila" text="0 turno(s) en espera" styleClass="texto-secundario"/>
+                        </HBox>
+
+                        <TableView fx:id="tblFilaEspera" VBox.vgrow="ALWAYS" styleClass="tabla-datos">
+                            <placeholder>
+                                <Label text="No hay turnos en espera actualmente."/>
+                            </placeholder>
+                            <columns>
+                                <TableColumn fx:id="colFilaSecuencia" text="Secuencia" prefWidth="110.0"/>
+                                <TableColumn fx:id="colFilaId" text="ID de turno" prefWidth="150.0"/>
+                                <TableColumn fx:id="colFilaFecha" text="Fecha y hora de registro" prefWidth="260.0"/>
+                                <TableColumn fx:id="colFilaEstado" text="Estado" prefWidth="160.0"/>
+                            </columns>
+                            <columnResizePolicy>
+                                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                            </columnResizePolicy>
+                        </TableView>
+                    </VBox>
                 </VBox>
             </Tab>
 
@@ -67,100 +164,39 @@
                     <padding>
                         <Insets top="14.0" right="18.0" bottom="16.0" left="18.0"/>
                     </padding>
-                <VBox fx:id="seccionVentanillas" spacing="8.0" styleClass="panel-modulo">
-                <Label text="Ventanillas de atención (V01 – V03)" styleClass="titulo-modulo"/>
-                <HBox spacing="14.0">
-                <VBox fx:id="cardV01" spacing="8.0" HBox.hgrow="ALWAYS" styleClass="tarjeta-ventanilla, ventanilla-libre">
-                    <HBox alignment="CENTER_LEFT" spacing="8.0">
-                        <Label text="V01" styleClass="nombre-ventanilla"/>
-                        <Region HBox.hgrow="ALWAYS"/>
-                        <Label fx:id="lblEstadoV01" text="Libre" styleClass="badge-estado, estado-libre"/>
-                    </HBox>
-                    <Label fx:id="lblTurnoV01" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
-                    <HBox spacing="8.0">
-                        <Button fx:id="btnAsignarV01" text="Asignar siguiente" onAction="#alAsignarV01"
-                                maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
-                        <Button fx:id="btnFinalizarV01" text="Finalizar" onAction="#alFinalizarV01"
-                                styleClass="boton-acento"/>
-                    </HBox>
-                </VBox>
 
-                <VBox fx:id="cardV02" spacing="8.0" HBox.hgrow="ALWAYS" styleClass="tarjeta-ventanilla, ventanilla-libre">
-                    <HBox alignment="CENTER_LEFT" spacing="8.0">
-                        <Label text="V02" styleClass="nombre-ventanilla"/>
+                    <HBox alignment="CENTER_LEFT" spacing="14.0" styleClass="panel-modulo">
+                        <Label text="Vista de historial:" styleClass="titulo-modulo"/>
+                        <fx:define>
+                            <ToggleGroup fx:id="tgFiltroHistorial"/>
+                        </fx:define>
+                        <RadioButton fx:id="rbHistorialTodos" text="Todos los turnos"
+                                     toggleGroup="$tgFiltroHistorial" selected="true"
+                                     onAction="#alCambiarModoHistorial"/>
+                        <RadioButton fx:id="rbHistorialTerminales" text="Atendidos y Cancelados"
+                                     toggleGroup="$tgFiltroHistorial"
+                                     onAction="#alCambiarModoHistorial"/>
                         <Region HBox.hgrow="ALWAYS"/>
-                        <Label fx:id="lblEstadoV02" text="Libre" styleClass="badge-estado, estado-libre"/>
-                    </HBox>
-                    <Label fx:id="lblTurnoV02" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
-                    <HBox spacing="8.0">
-                        <Button fx:id="btnAsignarV02" text="Asignar siguiente" onAction="#alAsignarV02"
-                                maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
-                        <Button fx:id="btnFinalizarV02" text="Finalizar" onAction="#alFinalizarV02"
-                                styleClass="boton-acento"/>
-                    </HBox>
-                </VBox>
-
-                <VBox fx:id="cardV03" spacing="8.0" HBox.hgrow="ALWAYS" styleClass="tarjeta-ventanilla, ventanilla-libre">
-                    <HBox alignment="CENTER_LEFT" spacing="8.0">
-                        <Label text="V03" styleClass="nombre-ventanilla"/>
-                        <Region HBox.hgrow="ALWAYS"/>
-                        <Label fx:id="lblEstadoV03" text="Libre" styleClass="badge-estado, estado-libre"/>
-                    </HBox>
-                    <Label fx:id="lblTurnoV03" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
-                    <HBox spacing="8.0">
-                        <Button fx:id="btnAsignarV03" text="Asignar siguiente" onAction="#alAsignarV03"
-                                maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
-                        <Button fx:id="btnFinalizarV03" text="Finalizar" onAction="#alFinalizarV03"
-                                styleClass="boton-acento"/>
-                    </HBox>
-                </VBox>
-           </HBox>
-        </VBox>
-        </VBox>
-                <HBox fx:id="seccionRegistro" spacing="14.0" alignment="CENTER_LEFT" styleClass="panel-modulo">
-                <VBox spacing="6.0" HBox.hgrow="ALWAYS">
-                    <Label text="Registrar nuevo turno" styleClass="titulo-modulo"/>
-                    <HBox spacing="10.0" alignment="CENTER_LEFT">
-                        <Button fx:id="btnRegistrarTurno" text="Registrar turno" onAction="#alRegistrarTurno"
-                                styleClass="boton-primario"/>
-                        <Label fx:id="lblUltimoRegistro" text="Último turno registrado: —" styleClass="texto-secundario"/>
-                    </HBox>
-                </VBox>
-                    <Separator orientation="VERTICAL"/>
-
-                    <VBox spacing="6.0" HBox.hgrow="ALWAYS">
-                        <Label text="Cancelar turno pendiente por ID" styleClass="titulo-modulo"/>
-                        <HBox spacing="10.0" alignment="CENTER_LEFT">
-                            <TextField fx:id="txtIdCancelar" promptText="Ej. T-001 (o seleccione de la fila)"
-                                       HBox.hgrow="ALWAYS" styleClass="campo-texto"/>
-                            <Button fx:id="btnCancelarTurno" text="Cancelar" onAction="#alCancelarTurno"
-                                    styleClass="boton-peligro"/>
-                        </HBox>
-                    </VBox>
-                </HBox>
-                <VBox fx:id="seccionFila" spacing="8.0" VBox.vgrow="ALWAYS" styleClass="panel-modulo">
-                    <HBox alignment="CENTER_LEFT" spacing="10.0">
-                        <Label text="Fila de espera (orden FIFO por secuencia)" styleClass="titulo-modulo"/>
-                        <Region HBox.hgrow="ALWAYS"/>
-                        <Label fx:id="lblConteoFila" text="0 turno(s) en espera" styleClass="texto-secundario"/>
+                        <Label fx:id="lblConteoHistorial" text="0 turno(s)" styleClass="texto-secundario"/>
                     </HBox>
 
-                    <TableView fx:id="tblFilaEspera" VBox.vgrow="ALWAYS" styleClass="tabla-datos">
+                    <TableView fx:id="tblHistorial" VBox.vgrow="ALWAYS" styleClass="tabla-datos">
                         <placeholder>
-                            <Label text="No hay turnos en espera actualmente."/>
+                            <Label text="No existen turnos registrados para esta consulta."/>
                         </placeholder>
                         <columns>
-                            <TableColumn fx:id="colFilaSecuencia" text="Secuencia" prefWidth="110.0"/>
-                            <TableColumn fx:id="colFilaId" text="ID de turno" prefWidth="150.0"/>
-                            <TableColumn fx:id="colFilaFecha" text="Fecha y hora de registro" prefWidth="260.0"/>
-                            <TableColumn fx:id="colFilaEstado" text="Estado" prefWidth="160.0"/>
+                            <TableColumn fx:id="colHistId" text="ID de turno" prefWidth="140.0"/>
+                            <TableColumn fx:id="colHistSecuencia" text="Secuencia" prefWidth="100.0"/>
+                            <TableColumn fx:id="colHistFecha" text="Fecha y hora de registro" prefWidth="240.0"/>
+                            <TableColumn fx:id="colHistEstado" text="Estado" prefWidth="160.0"/>
+                            <TableColumn fx:id="colHistVentanilla" text="Ventanilla asignada" prefWidth="150.0"/>
                         </columns>
                         <columnResizePolicy>
                             <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
                         </columnResizePolicy>
                     </TableView>
                 </VBox>
-        </Tab>
+            </Tab>
         </TabPane>
     </center>
 </BorderPane>

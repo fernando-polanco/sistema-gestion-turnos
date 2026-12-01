@@ -108,6 +108,23 @@ public class SgtController {
     @FXML
     private TableColumn<Turno, String> colFilaEstado;
 
+    @FXML
+    private RadioButton rbHistorialTerminales;
+    @FXML
+    private Label lblConteoHistorial;
+    @FXML
+    private TableView<Turno> tblHistorial;
+    @FXML
+    private TableColumn<Turno, String> colHistId;
+    @FXML
+    private TableColumn<Turno, String> colHistSecuencia;
+    @FXML
+    private TableColumn<Turno, String> colHistFecha;
+    @FXML
+    private TableColumn<Turno, String> colHistEstado;
+    @FXML
+    private TableColumn<Turno, String> colHistVentanilla;
+
     private EstadoSistema ultimoEstado;
     /**
      * Crea el controlador usando diálogos modales JavaFX para confirmación y errores críticos.
@@ -158,7 +175,7 @@ public class SgtController {
     @FXML
     public void initialize() {
         configurarColumnasFila();
-
+        configurarColumnasHistorial();
         configurarSeleccionFila();
 
         sincronizarVistas();
@@ -181,6 +198,13 @@ public class SgtController {
         tabPrincipal.getSelectionModel().select(tabOperacion);
         tblFilaEspera.requestFocus();
     }
+
+    @FXML
+    public void alIrAHistorial() {
+        tabPrincipal.getSelectionModel().select(tabHistorial);
+        tblHistorial.requestFocus();
+    }
+
     @FXML
     public void alRegistrarTurno() {
         ResultadoOperacion<Turno> resultado = servicio.registrarTurno();
@@ -242,6 +266,15 @@ public class SgtController {
         procesarResultadoOperacion(resultado, turno -> txtIdCancelar.clear());
     }
 
+    @FXML
+    public void alCambiarModoHistorial() {
+        if (ultimoEstado != null) {
+            actualizarTablaHistorial(ultimoEstado);
+        } else {
+            sincronizarVistas();
+        }
+    }
+
     private void asignarSiguiente(IdVentanilla ventanilla) {
         ResultadoOperacion<Turno> resultado = servicio.asignarSiguienteTurno(ventanilla);
         procesarResultadoOperacion(resultado, turno -> {
@@ -289,6 +322,17 @@ public class SgtController {
         tblFilaEspera.setItems(FXCollections.observableArrayList(fila));
         lblConteoFila.setText(fila.size() + " turno(s) en espera");
 
+        actualizarTablaHistorial(estado);
+
+    }
+
+    private void actualizarTablaHistorial(EstadoSistema estado) {
+        boolean soloTerminales = rbHistorialTerminales != null && rbHistorialTerminales.isSelected();
+        List<Turno> registros = soloTerminales
+                ? estado.historialTerminales()
+                : estado.historialCompleto();
+        tblHistorial.setItems(FXCollections.observableArrayList(registros));
+        lblConteoHistorial.setText(registros.size() + " turno(s)");
     }
 
     private void actualizarTarjetaVentanilla(Ventanilla ventanilla) {
@@ -341,6 +385,21 @@ public class SgtController {
                 new SimpleStringProperty(FORMATO_FECHA_UI.format(dato.getValue().fechaHoraRegistro())));
         colFilaEstado.setCellValueFactory(dato ->
                 new SimpleStringProperty(dato.getValue().estado().etiqueta()));
+    }
+
+    private void configurarColumnasHistorial() {
+        colHistId.setCellValueFactory(dato ->
+                new SimpleStringProperty(dato.getValue().id()));
+        colHistSecuencia.setCellValueFactory(dato ->
+                new SimpleStringProperty(String.valueOf(dato.getValue().secuencia())));
+        colHistFecha.setCellValueFactory(dato ->
+                new SimpleStringProperty(FORMATO_FECHA_UI.format(dato.getValue().fechaHoraRegistro())));
+        colHistEstado.setCellValueFactory(dato ->
+                new SimpleStringProperty(dato.getValue().estado().etiqueta()));
+        colHistVentanilla.setCellValueFactory(dato -> {
+            IdVentanilla ventanilla = dato.getValue().ventanillaAsignada();
+            return new SimpleStringProperty(ventanilla != null ? ventanilla.name() : "—");
+        });
     }
 
     private void configurarSeleccionFila() {
