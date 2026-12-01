@@ -348,6 +348,23 @@ public final class GestorTurnos {
     }
 
     /**
+     * Devuelve los turnos que han alcanzado un estado terminal:
+     * ATENDIDO o CANCELADO.
+     *
+     * <p>Los resultados se ordenan por secuencia de llegada.</p>
+     *
+     * @return lista inmutable de turnos atendidos o cancelados.
+     */
+    public List<Turno> consultarHistorialTerminales() {
+        return turnosPorId.values().stream()
+                .filter(turno ->
+                        turno.estado() == EstadoTurno.ATENDIDO
+                                || turno.estado() == EstadoTurno.CANCELADO)
+                .sorted(POR_SECUENCIA)
+                .toList();
+    }
+
+    /**
      * Devuelve el último número secuencial utilizado por el motor.
      *
      * @return última secuencia generada ({@code 0} si aún no se registran turnos).

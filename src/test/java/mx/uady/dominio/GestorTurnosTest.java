@@ -299,4 +299,62 @@ class GestorTurnosTest {
 
         assertEquals(EstadoTurno.EN_ESPERA, t4.estado());
     }
+
+    @Test
+    @DisplayName("SCRUM-31: Consultar historial completo y terminales")
+    void consultarHistorialCompletoYTerminales() {
+        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
+
+        Turno t1 = gestor.registrarTurno();
+        Turno t2 = gestor.registrarTurno();
+        Turno t3 = gestor.registrarTurno();
+        Turno t4 = gestor.registrarTurno();
+
+        // T1 pasa a ATENDIDO.
+        gestor.asignarSiguienteTurno(IdVentanilla.V01);
+        gestor.finalizarAtencion(IdVentanilla.V01);
+
+        // T2 pasa a CANCELADO.
+        gestor.cancelarTurno(t2.id());
+
+        // T3 permanece EN_ESPERA.
+        // T4 permanece EN_ESPERA.
+
+        List<Turno> historialCompleto = gestor.consultarTurnos();
+        List<Turno> historialTerminales = gestor.consultarHistorialTerminales();
+
+        // Comprobar identificadores del historial completo.
+        assertEquals(
+                List.of(t1.id(), t2.id(), t3.id(), t4.id()),
+                historialCompleto.stream()
+                        .map(Turno::id)
+                        .toList()
+        );
+
+        // Comprobar estados actuales.
+        assertEquals(
+                List.of(
+                        EstadoTurno.ATENDIDO,
+                        EstadoTurno.CANCELADO,
+                        EstadoTurno.EN_ESPERA,
+                        EstadoTurno.EN_ESPERA
+                ),
+                historialCompleto.stream()
+                        .map(Turno::estado)
+                        .toList()
+        );
+
+        // Comprobar identificadores del historial terminal.
+        assertEquals(
+                List.of(t1.id(), t2.id()),
+                historialTerminales.stream()
+                        .map(Turno::id)
+                        .toList()
+        );
+
+        assertEquals(EstadoTurno.ATENDIDO, historialTerminales.get(0).estado());
+        assertEquals(EstadoTurno.CANCELADO, historialTerminales.get(1).estado());
+
+        assertEquals(List.of(t3, t4), gestor.consultarFilaEspera());
+    }
 }
