@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Priority?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="mx.uady.interfaz.SgtController"
+            prefWidth="1100.0"
+            prefHeight="740.0"
+            styleClass="raiz-app">
+
+    <top>
+        <VBox spacing="10.0" styleClass="encabezado-contenedor">
+            <padding>
+                <Insets top="14.0" right="18.0" bottom="10.0" left="18.0"/>
+            </padding>
+
+            <HBox alignment="CENTER_LEFT" spacing="12.0">
+                <VBox spacing="2.0">
+                    <Label text="Sistema de Gestión de Turnos Universitarios (SGT)" styleClass="titulo-principal"/>
+                    <Label text="Cola única FIFO · Ventanillas fijas V01, V02 y V03" styleClass="subtitulo"/>
+                </VBox>
+                <Region HBox.hgrow="ALWAYS"/>
+            </HBox>
+
+            <HBox spacing="8.0" alignment="CENTER_LEFT" styleClass="barra-navegacion">
+                <Label text="Módulos:" styleClass="etiqueta-nav"/>
+            </HBox>
+
+            <HBox fx:id="bannerMensaje" alignment="CENTER_LEFT" spacing="10.0" styleClass="banner-mensaje, banner-info">
+                <Label fx:id="lblTipoMensaje" text="INFORMACIÓN" styleClass="badge-mensaje"/>
+                <Label fx:id="lblMensajeOperacion" text="Sistema listo para operar." wrapText="true" HBox.hgrow="ALWAYS"/>
+            </HBox>
+        </VBox>
+    </top>
+
+    <center>
+        <TabPane fx:id="tabPrincipal" tabClosingPolicy="UNAVAILABLE" styleClass="tabs-principales">
+            <Tab fx:id="tabOperacion" text="Operación, Ventanillas y Fila">
+                <VBox spacing="14.0" styleClass="contenido-tab">
+                    <padding>
+                        <Insets top="14.0" right="18.0" bottom="16.0" left="18.0"/>
+                    </padding>
+                </VBox>
+            </Tab>
+
+            <Tab fx:id="tabHistorial" text="Historial de Turnos">
+                <VBox spacing="12.0" styleClass="contenido-tab">
+                    <padding>
+                        <Insets top="14.0" right="18.0" bottom="16.0" left="18.0"/>
+                    </padding>
+                </VBox>
+            </Tab>
+        </TabPane>
+    </center>
+</BorderPane>
