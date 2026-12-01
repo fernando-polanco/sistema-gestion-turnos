@@ -88,6 +88,10 @@ public class SgtController {
     private Label lblEstadoV03;
     @FXML
     private Label lblTurnoV03;
+    @FXML
+    private Button btnRegistrarTurno;
+    @FXML
+    private Label lblUltimoRegistro;
 
     @FXML
     private Label lblConteoFila;
@@ -155,12 +159,71 @@ public class SgtController {
         sincronizarVistas();
         mostrarMensajeBanner(TipoBanner.INFO, "INICIO", mensajeInicial);
     }
+    @FXML
+    public void alIrAVentanillas() {
+        tabPrincipal.getSelectionModel().select(tabOperacion);
+        btnAsignarV01.requestFocus();
+    }
+
+    @FXML
+    public void alIrARegistro() {
+        tabPrincipal.getSelectionModel().select(tabOperacion);
+        btnRegistrarTurno.requestFocus();
+    }
 
     @FXML
     public void alIrAFila() {
         tabPrincipal.getSelectionModel().select(tabOperacion);
         tblFilaEspera.requestFocus();
     }
+    @FXML
+    public void alRegistrarTurno() {
+        ResultadoOperacion<Turno> resultado = servicio.registrarTurno();
+        procesarResultadoOperacion(resultado, turno ->
+                lblUltimoRegistro.setText("Último turno registrado: " + turno.id()
+                        + " (" + turno.estado().etiqueta() + ")"));
+    }
+
+    @FXML
+    public void alAsignarV01() {
+        asignarSiguiente(IdVentanilla.V01);
+    }
+
+    @FXML
+    public void alAsignarV02() {
+        asignarSiguiente(IdVentanilla.V02);
+    }
+
+    @FXML
+    public void alAsignarV03() {
+        asignarSiguiente(IdVentanilla.V03);
+    }
+
+    private void asignarSiguiente(IdVentanilla ventanilla) {
+        ResultadoOperacion<Turno> resultado = servicio.asignarSiguienteTurno(ventanilla);
+        procesarResultadoOperacion(resultado, turno -> {
+        });
+    }
+
+    private void procesarResultadoOperacion(
+            ResultadoOperacion<Turno> resultado,
+            Consumer<Turno> alConfirmar
+    ) {
+        switch (resultado) {
+            case Confirmed<Turno> c -> {
+                alConfirmar.accept(c.valor());
+                sincronizarVistas();
+                mostrarMensajeBanner(TipoBanner.EXITO, "CONFIRMADO", c.mensaje());
+            }
+            case Rejected<Turno> r ->
+                    mostrarMensajeBanner(TipoBanner.RECHAZO, "RECHAZADO", r.mensaje());
+            case PersistenceFailed<Turno> p -> {
+                sincronizarVistas();
+                manejarFalloPersistencia(p.mensaje());
+            }
+        }
+    }
+
     private void sincronizarVistas() {
         ResultadoOperacion<EstadoSistema> consulta = servicio.consultarEstadoSistema();
         if (consulta instanceof Confirmed<EstadoSistema>(EstadoSistema estado, String ignored)) {
@@ -219,7 +282,7 @@ public class SgtController {
             lblTurno.setText("Sin turno asignado");
         }
     }
-    
+
     private void configurarColumnasFila() {
         colFilaSecuencia.setCellValueFactory(dato ->
                 new SimpleStringProperty(String.valueOf(dato.getValue().secuencia())));
@@ -231,6 +294,10 @@ public class SgtController {
                 new SimpleStringProperty(dato.getValue().estado().etiqueta()));
     }
 
+    private void manejarFalloPersistencia(String mensaje) {
+        mostrarMensajeBanner(TipoBanner.ERROR, "ERROR DE PERSISTENCIA", mensaje);
+        notificadorErrorPersistencia.accept(mensaje);
+    }
 
     private void mostrarMensajeBanner(TipoBanner tipo, String etiqueta, String mensaje) {
         bannerMensaje.getStyleClass().removeAll(

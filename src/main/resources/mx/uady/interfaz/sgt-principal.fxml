@@ -40,6 +40,8 @@
 
             <HBox spacing="8.0" alignment="CENTER_LEFT" styleClass="barra-navegacion">
                 <Label text="Módulos:" styleClass="etiqueta-nav"/>
+                <Button fx:id="btnNavVentanillas" text="Ventanillas" onAction="#alIrAVentanillas" styleClass="boton-nav"/>
+                <Button fx:id="btnNavRegistro" text="Registro y cancelación" onAction="#alIrARegistro" styleClass="boton-nav"/>
                 <Button fx:id="btnNavFila" text="Fila de espera" onAction="#alIrAFila" styleClass="boton-nav"/>
             </HBox>
 
@@ -76,6 +78,8 @@
                     </HBox>
                     <Label fx:id="lblTurnoV01" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
                     <HBox spacing="8.0">
+                        <Button fx:id="btnAsignarV01" text="Asignar siguiente" onAction="#alAsignarV01"
+                                maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
                     </HBox>
                 </VBox>
 
@@ -87,6 +91,8 @@
                     </HBox>
                     <Label fx:id="lblTurnoV02" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
                     <HBox spacing="8.0">
+                        <Button fx:id="btnAsignarV02" text="Asignar siguiente" onAction="#alAsignarV02"
+                                maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
                     </HBox>
                 </VBox>
 
@@ -98,11 +104,23 @@
                     </HBox>
                     <Label fx:id="lblTurnoV03" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
                     <HBox spacing="8.0">
+                        <Button fx:id="btnAsignarV03" text="Asignar siguiente" onAction="#alAsignarV03"
+                                maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
                     </HBox>
                 </VBox>
            </HBox>
         </VBox>
         </VBox>
+                <HBox fx:id="seccionRegistro" spacing="14.0" alignment="CENTER_LEFT" styleClass="panel-modulo">
+                <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                    <Label text="Registrar nuevo turno" styleClass="titulo-modulo"/>
+                    <HBox spacing="10.0" alignment="CENTER_LEFT">
+                        <Button fx:id="btnRegistrarTurno" text="Registrar turno" onAction="#alRegistrarTurno"
+                                styleClass="boton-primario"/>
+                        <Label fx:id="lblUltimoRegistro" text="Último turno registrado: —" styleClass="texto-secundario"/>
+                    </HBox>
+                </VBox>
+                </HBox>
                 <VBox fx:id="seccionFila" spacing="8.0" VBox.vgrow="ALWAYS" styleClass="panel-modulo">
                     <HBox alignment="CENTER_LEFT" spacing="10.0">
                         <Label text="Fila de espera (orden FIFO por secuencia)" styleClass="titulo-modulo"/>
