@@ -2,7 +2,7 @@
 
 ## 1. Ubicación y codificación (`RD-01`, `SCRUM-32`)
 
-Los archivos de persistencia local se almacenan en la carpeta `datos/` en la raíz del proyecto, utilizando codificación **UTF-8**, delimitador coma (`,`) y salto de línea `\n`, gestionados mediante **Apache Commons CSV**.
+Los archivos de persistencia local se almacenan en la carpeta `datos/` en la raíz del proyecto (excluida del repositorio mediante `.gitignore` por ser estado operativo mutable en ejecución), utilizando codificación **UTF-8**, delimitador coma (`,`) y salto de línea `\n`, gestionados mediante **Apache Commons CSV**.
 
 - `datos/turnos.csv` — Registro completo de turnos (en espera, en atención, atendidos y cancelados) y su relación vigente con ventanillas.
 - `datos/secuencia.csv` — Último número secuencial emitido por el sistema.
@@ -53,8 +53,8 @@ ultima_secuencia
 - **Adaptador CSV**: [`RepositorioTurnosCsv`](../src/main/java/mx/uady/persistencia/RepositorioTurnosCsv.java)
 
 ### Arranque y carga estricta (`SCRUM-34`, `SCRUM-35`, `RD-03`)
-- Si ni `turnos.csv` ni `secuencia.csv` existen todavía, el sistema inicia con estado vacío (`ultimaSecuencia = 0`, 0 turnos) sin crear archivos espurios.
-- Si existe uno de los archivos pero falta el otro, si los encabezados no coinciden exactamente, si hay columnas faltantes/sobrantes, formatos inválidos o violaciones a las invariantes del dominio, se lanza `ExcepcionPersistencia` sin sobrescribir ni alterar los archivos en disco.
+- **Primera ejecución**: Si la carpeta `datos/` no existe, o si existe vacía sin ninguno de los dos archivos (`turnos.csv` y `secuencia.csv`), el sistema crea automáticamente la carpeta `datos/` y ambos archivos base de forma atómica en estado inicial vacío (`ultima_secuencia = 0` y encabezados sin filas en `turnos.csv`), arrancando con normalidad.
+- **Datos dañados, incompletos o ilegibles (`RD-03`)**: Si existe uno de los archivos pero falta el otro, si algún archivo está vacío (0 bytes), no es legible, los encabezados no coinciden exactamente, hay columnas faltantes/sobrantes, formatos inválidos o violaciones a las invariantes del dominio, se lanza `ExcepcionPersistencia` sin sobrescribir ni alterar los archivos existentes en disco y la interfaz muestra la pantalla de error.
 
 ### Escritura atómica y reversión (`SCRUM-37`, `RD-02`, `CV-09`)
 1. Se valida la consistencia completa del estado mediante `GestorTurnos.reconstruir(...)` antes de escribir.
