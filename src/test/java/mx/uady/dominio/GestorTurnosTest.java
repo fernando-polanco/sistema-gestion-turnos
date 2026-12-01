@@ -208,4 +208,95 @@ class GestorTurnosTest {
         assertThrows(ExcepcionDominio.class, () -> gestor.consultarTurno(null));
         assertThrows(ExcepcionDominio.class, () -> gestor.consultarTurno("   "));
     }
+
+    @Test
+    @DisplayName("SCRUM-28: Cancelar turno en espera lo excluye de la fila y lo conserva en historial")
+    void cancelarTurnoEnEsperaLoExcluyeDeFilaYLoConservaEnHistorial() {
+        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
+
+        Turno t1 = gestor.registrarTurno();
+        Turno t2 = gestor.registrarTurno();
+        Turno t3 = gestor.registrarTurno();
+
+        Turno cancelado = gestor.cancelarTurno(" " + t2.id() + " ");
+
+        assertEquals(t2.id(), cancelado.id());
+        assertEquals(EstadoTurno.CANCELADO, cancelado.estado());
+        assertEquals(null, cancelado.ventanillaAsignada());
+
+        assertEquals(List.of(t1, t3), gestor.consultarFilaEspera());
+
+        assertEquals(t1.id(),
+                gestor.asignarSiguienteTurno(IdVentanilla.V01).id());
+
+        assertEquals(t3.id(),
+                gestor.asignarSiguienteTurno(IdVentanilla.V02).id());
+
+        assertTrue(gestor.consultarFilaEspera().isEmpty());
+
+        assertEquals(cancelado,
+                gestor.consultarTurno(t2.id()).orElseThrow());
+
+        assertEquals(3, gestor.consultarTurnos().size());
+    }
+
+    @Test
+    @DisplayName("SCRUM-29: Rechazar cancelaciones inválidas sin alterar el sistema")
+    void rechazarCancelacionesInvalidasSinAlterarEstado() {
+        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
+
+        Turno t1 = gestor.registrarTurno();
+        Turno t2 = gestor.registrarTurno();
+        Turno t3 = gestor.registrarTurno();
+        Turno t4 = gestor.registrarTurno();
+
+        // Crear un turno atendido.
+        gestor.asignarSiguienteTurno(IdVentanilla.V01);
+        gestor.finalizarAtencion(IdVentanilla.V01);
+
+        // Crear un turno en atención.
+        gestor.asignarSiguienteTurno(IdVentanilla.V02);
+
+        // Crear un turno previamente cancelado.
+        gestor.cancelarTurno(t3.id());
+
+        List<Turno> filaAntes = gestor.consultarFilaEspera();
+        List<Turno> turnosAntes = gestor.consultarTurnos();
+
+        // Identificadores inválidos.
+        assertThrows(ExcepcionDominio.class,
+                () -> gestor.cancelarTurno(null));
+
+        assertThrows(ExcepcionDominio.class,
+                () -> gestor.cancelarTurno("   "));
+
+        assertThrows(ExcepcionDominio.class,
+                () -> gestor.cancelarTurno("T-001\n"));
+
+        // Turno inexistente.
+        assertThrows(ExcepcionDominio.class,
+                () -> gestor.cancelarTurno("T-999"));
+
+        // Turno en atención.
+        assertThrows(ExcepcionDominio.class,
+                () -> gestor.cancelarTurno(t2.id()));
+
+        // Turno atendido.
+        assertThrows(ExcepcionDominio.class,
+                () -> gestor.cancelarTurno(t1.id()));
+
+        // Turno previamente cancelado.
+        assertThrows(ExcepcionDominio.class,
+                () -> gestor.cancelarTurno(t3.id()));
+
+        // Comprobar que el sistema no sufrió modificaciones.
+        assertEquals(filaAntes, gestor.consultarFilaEspera());
+        assertEquals(turnosAntes, gestor.consultarTurnos());
+
+        assertTrue(gestor.consultarVentanilla(IdVentanilla.V02).estaOcupada());
+        assertEquals(t2.id(),
+                gestor.consultarVentanilla(IdVentanilla.V02).turnoActual().id());
+
+        assertEquals(EstadoTurno.EN_ESPERA, t4.estado());
+    }
 }

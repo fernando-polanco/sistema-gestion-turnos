@@ -292,6 +292,37 @@ public final class GestorTurnos {
     }
 
     /**
+     * Cancela un turno únicamente si existe y su estado actual es EN_ESPERA.
+     *
+     * <p>El turno pasa a CANCELADO, se excluye de la fila de espera y
+     * permanece en el historial. Si la operación es rechazada, no se altera el estado.</p>
+     *
+     * @param idTurno identificador del turno a cancelar.
+     * @return turno actualizado en estado CANCELADO.
+     * @throws ExcepcionDominio si el identificador es inválido, no existe o no está en espera.
+     */
+    public Turno cancelarTurno(String idTurno) {
+        String idNormalizado = validarIdEntrada(idTurno);
+        Turno turno = turnosPorId.get(idNormalizado);
+
+        if (turno == null) {
+            throw new ExcepcionDominio(
+                    "No existe ningún turno registrado con el identificador '" + idNormalizado + "'.");
+        }
+
+        if (estaAsignadoEnAlgunaVentanilla(turno.id())) {
+            throw new ExcepcionDominio(
+                    "El turno " + turno.id() + " está en atención en la ventanilla "
+                            + turno.ventanillaAsignada() + " y no puede cancelarse.");
+        }
+
+        Turno cancelado = turno.cancelar();
+        turnosPorId.put(cancelado.id(), cancelado);
+
+        return cancelado;
+    }
+
+    /**
      * Busca un turno por su identificador.
      *
      * @param idTurno identificador del turno.
@@ -323,6 +354,22 @@ public final class GestorTurnos {
      */
     public long ultimaSecuencia() {
         return ultimaSecuencia;
+    }
+
+    private static String validarIdEntrada(String idTurno) {
+        if (idTurno == null || idTurno.isBlank()) {
+            throw new ExcepcionDominio(
+                    "El identificador del turno no puede estar vacío.");
+        }
+
+        for (int i = 0; i < idTurno.length(); i++) {
+            if (Character.isISOControl(idTurno.charAt(i))) {
+                throw new ExcepcionDominio(
+                        "El identificador del turno contiene caracteres de control no permitidos.");
+            }
+        }
+
+        return idTurno.strip();
     }
 
     private boolean estaAsignadoEnAlgunaVentanilla(String idTurno) {
