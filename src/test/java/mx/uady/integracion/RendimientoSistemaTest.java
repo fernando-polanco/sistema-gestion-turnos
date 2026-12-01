@@ -34,7 +34,7 @@ class RendimientoSistemaTest {
         RepositorioTurnosCsv repo = new RepositorioTurnosCsv(tempDir);
         TurnoService servicio = TurnoService.iniciar(repo, RELOJ_FIJO).obtenerValor().orElseThrow();
 
-        // Precargar 199 turnos en el sistema
+        // Precargar 199 turnos en el sistema (T-001..T-003 ocupan V01..V03, 196 quedan en espera)
         for (int i = 0; i < 199; i++) {
             assertTrue(servicio.registrarTurno().esConfirmado());
         }
@@ -43,12 +43,9 @@ class RendimientoSistemaTest {
         assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
             assertTrue(servicio.registrarTurno().esConfirmado());
             List<Turno> fila = servicio.consultarFilaEspera().obtenerValor().orElseThrow();
-            assertEquals(200, fila.size());
+            assertEquals(197, fila.size());
 
-            assertTrue(servicio.asignarSiguienteTurno(IdVentanilla.V01).esConfirmado());
-            assertTrue(servicio.asignarSiguienteTurno(IdVentanilla.V02).esConfirmado());
-            assertTrue(servicio.asignarSiguienteTurno(IdVentanilla.V03).esConfirmado());
-
+            // Finalizar V01 asigna automáticamente T-004 a V01, reduciendo la fila a 196
             assertTrue(servicio.finalizarAtencion(IdVentanilla.V01).esConfirmado());
             assertTrue(servicio.cancelarTurno("T-010").esConfirmado());
 
@@ -61,7 +58,7 @@ class RendimientoSistemaTest {
             TurnoService recuperado = TurnoService.iniciar(new RepositorioTurnosCsv(tempDir), RELOJ_FIJO)
                     .obtenerValor().orElseThrow();
             assertEquals(200, recuperado.consultarHistorial().obtenerValor().orElseThrow().size());
-            assertEquals(196, recuperado.consultarFilaEspera().obtenerValor().orElseThrow().size());
+            assertEquals(195, recuperado.consultarFilaEspera().obtenerValor().orElseThrow().size());
         });
     }
 }
