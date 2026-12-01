@@ -14,8 +14,13 @@ public interface TurnoRepository {
      * Recupera el estado persistido del sistema validando estrictamente la estructura e
      * integridad de los datos almacenados.
      *
-     * @return instantánea recuperada, o una instantánea vacía si aún no existen datos guardados.
-     * @throws ExcepcionPersistencia si ocurre un fallo de lectura o los datos están corruptos.
+     * <p>Si el almacenamiento aún no existe (primera ejecución), inicializa la estructura base
+     * con lista de turnos vacía y secuencia en {@code 0}. Si el almacenamiento ya existe de forma
+     * parcial, dañada o ilegible, lanza {@link ExcepcionPersistencia} sin sobrescribir los
+     * archivos existentes (RD-03).</p>
+     *
+     * @return instantánea recuperada, o una instantánea vacía recién inicializada en la primera ejecución.
+     * @throws ExcepcionPersistencia si ocurre un fallo de lectura/inicialización o los datos están corruptos.
      */
     EstadoPersistido cargar();
 

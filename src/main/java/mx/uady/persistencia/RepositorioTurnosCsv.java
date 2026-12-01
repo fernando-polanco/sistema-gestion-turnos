@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
@@ -30,7 +31,10 @@ import java.util.function.Consumer;
  * Adaptador de {@link TurnoRepository} respaldado por archivos CSV locales
  * ({@code turnos.csv} y {@code secuencia.csv}) gestionados con Apache Commons CSV.
  *
- * <p>Garantiza validación estricta al cargar, conservación de contadores de secuencia,
+ * <p>Distingue entre primera ejecución (creando automáticamente {@code datos/}, {@code turnos.csv}
+ * y {@code secuencia.csv} con estado inicial vacío) y almacenamiento existente pero dañado,
+ * incompleto o ilegible (lanzando {@link ExcepcionPersistencia} sin sobrescribir archivos).
+ * Además garantiza validación estricta al cargar, conservación de contadores de secuencia,
  * escritura mediante archivos temporales y respaldo/reversión atómica ante fallos.</p>
  */
 public class RepositorioTurnosCsv implements TurnoRepository {
@@ -109,25 +113,32 @@ public class RepositorioTurnosCsv implements TurnoRepository {
     /**
      * Carga y valida el estado persistido desde los archivos CSV de turnos y secuencia.
      *
-     * @return el {@link EstadoPersistido} reconstruido, o un estado vacío si aún no existen datos.
-     * @throws ExcepcionPersistencia si la ruta no es un directorio válido, falta alguno de los archivos
-     *                                cuando el otro existe, no son legibles o los datos son inválidos o inconsistentes.
+     * <p>Si no existe el directorio de datos o no existe ninguno de los dos archivos CSV
+     * (primera ejecución), crea automáticamente el directorio y ambos archivos base en estado
+     * inicial vacío (secuencia {@code 0} y lista de turnos vacía). Si al menos uno de los archivos
+     * existe pero el almacenamiento está incompleto, ilegible, malformado o inconsistente, lanza
+     * {@link ExcepcionPersistencia} sin sobrescribir los datos existentes (RD-03).</p>
+     *
+     * @return el {@link EstadoPersistido} reconstruido, o un estado vacío recién inicializado si es primera ejecución.
+     * @throws ExcepcionPersistencia si la ruta no es un directorio válido, falla la inicialización,
+     *                                falta alguno de los archivos cuando el otro existe, no son legibles
+     *                                o los datos son inválidos o inconsistentes.
      */
     @Override
     public synchronized EstadoPersistido cargar() {
-        if (!Files.exists(directorioDatos)) {
-            return EstadoPersistido.vacio();
+        if (!Files.exists(directorioDatos, LinkOption.NOFOLLOW_LINKS)) {
+            return inicializarAlmacenamientoVacio();
         }
         if (!Files.isDirectory(directorioDatos)) {
             throw new ExcepcionPersistencia(
                     "La ruta configurada para persistencia no es un directorio válido: " + directorioDatos);
         }
 
-        boolean existeTurnos = Files.exists(archivoTurnos);
-        boolean existeSecuencia = Files.exists(archivoSecuencia);
+        boolean existeTurnos = Files.exists(archivoTurnos, LinkOption.NOFOLLOW_LINKS);
+        boolean existeSecuencia = Files.exists(archivoSecuencia, LinkOption.NOFOLLOW_LINKS);
 
         if (!existeTurnos && !existeSecuencia) {
-            return EstadoPersistido.vacio();
+            return inicializarAlmacenamientoVacio();
         }
         if (!existeTurnos) {
             throw new ExcepcionPersistencia(
@@ -156,6 +167,18 @@ public class RepositorioTurnosCsv implements TurnoRepository {
         }
 
         return new EstadoPersistido(turnos, ultimaSecuencia);
+    }
+
+    /**
+     * Inicializa de forma atómica el directorio de datos y los archivos base CSV con
+     * estado inicial vacío ({@code ultima_secuencia = 0} y lista de turnos vacía).
+     *
+     * @return instantánea vacía inicializada en almacenamiento local.
+     */
+    private EstadoPersistido inicializarAlmacenamientoVacio() {
+        EstadoPersistido estadoInicial = EstadoPersistido.vacio();
+        guardar(estadoInicial);
+        return estadoInicial;
     }
 
     /**
