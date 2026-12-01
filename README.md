@@ -62,7 +62,7 @@ Los datos se almacenan localmente en la carpeta `datos/` en la raíz del proyect
 - `datos/turnos.csv`: turnos registrados, fecha/hora ISO-8601, estado y ventanilla asignada.
 - `datos/secuencia.csv`: último número secuencial emitido para impedir la reutilización de identificadores tras reiniciar.
 
-Ante errores de escritura, la persistencia revierte cambios mediante archivos temporales y respaldos sin dejar estados parciales; ante archivos dañados al iniciar, el sistema informa el error sin sobrescribir los datos existentes.
+La carpeta `datos/` está excluida del control de versiones (`.gitignore`) por tratarse de archivos de estado operativo local que cambian continuamente durante la ejecución. En la **primera ejecución**, si la carpeta `datos/` o ambos archivos CSV no existen todavía, el sistema crea automáticamente la estructura base en estado inicial vacío (`secuencia = 0` y lista de turnos vacía) y arranca con normalidad. Ante errores de escritura, la persistencia revierte cambios mediante archivos temporales y respaldos sin dejar estados parciales; ante archivos existentes dañados, incompletos o ilegibles al iniciar (`RD-03`), el sistema muestra la pantalla de error sin sobrescribir los datos existentes.
 
 ---
 

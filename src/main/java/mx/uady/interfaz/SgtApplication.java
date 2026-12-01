@@ -6,6 +6,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
+import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 import mx.uady.aplicacion.Confirmed;
 import mx.uady.aplicacion.PersistenceFailed;
@@ -112,8 +113,10 @@ public class SgtApplication extends Application {
         alerta.setTitle("Sistema de Gestión de Turnos Universitarios (SGT)");
         alerta.setHeaderText(encabezado);
         alerta.setContentText(detalle);
+        alerta.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);
+        alerta.getDialogPane().setPrefWidth(540);
+        alerta.setResizable(true);
         alerta.showAndWait();
         Platform.exit();
     }
 }
-

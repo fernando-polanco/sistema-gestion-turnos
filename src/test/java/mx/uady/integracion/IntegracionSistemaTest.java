@@ -37,6 +37,35 @@ class IntegracionSistemaTest {
     Path tempDir;
 
     @Test
+    @DisplayName("Primera ejecución sin carpeta datos/ crea la estructura inicial vacía y arranca normalmente")
+    void verificaPrimeraEjecucionCreaEstructuraBaseYArrancaNormalmente() throws IOException {
+        Path carpetaDatos = tempDir.resolve("datos");
+        assertFalse(Files.exists(carpetaDatos));
+
+        RepositorioTurnosCsv repo = new RepositorioTurnosCsv(carpetaDatos);
+        ResultadoOperacion<TurnoService> inicio = TurnoService.iniciar(repo, RELOJ_FIJO);
+
+        assertTrue(inicio.esConfirmado());
+        assertTrue(Files.isDirectory(carpetaDatos));
+        assertTrue(Files.isRegularFile(repo.archivoTurnos()));
+        assertTrue(Files.isRegularFile(repo.archivoSecuencia()));
+        assertEquals(
+                "id,secuencia,fecha_hora_registro,estado,ventanilla_asignada\n",
+                Files.readString(repo.archivoTurnos(), StandardCharsets.UTF_8)
+        );
+        assertEquals("ultima_secuencia\n0\n", Files.readString(repo.archivoSecuencia(), StandardCharsets.UTF_8));
+
+        TurnoService servicio = inicio.obtenerValor().orElseThrow();
+        EstadoSistema estadoInicial = servicio.consultarEstadoSistema().obtenerValor().orElseThrow();
+        assertEquals(0L, estadoInicial.ultimaSecuencia());
+        assertTrue(estadoInicial.historialCompleto().isEmpty());
+
+        Turno t1 = servicio.registrarTurno().obtenerValor().orElseThrow();
+        assertEquals("T-001", t1.id());
+        assertEquals(1L, t1.secuencia());
+    }
+
+    @Test
     @DisplayName("CV-01 a CV-06: Flujo operativo automático con prioridad V01 > V02 > V03, saturación, finalización y cancelación")
     void verificaEscenariosOperativosCv01ACv06() {
         RepositorioTurnosCsv repo = new RepositorioTurnosCsv(tempDir);
@@ -140,7 +169,7 @@ class IntegracionSistemaTest {
         Turno t4 = servicioSano.registrarTurno().obtenerValor().orElseThrow(); // En espera
 
         String turnosAntes = Files.readString(repoSano.archivoTurnos(), StandardCharsets.UTF_8);
-        String secuenciaAntes = Files.readString(repoSano.archivoSecuencia(), StandardCharsets.UTF_8);
+        String secuenciaPrevia = Files.readString(repoSano.archivoSecuencia(), StandardCharsets.UTF_8);
 
         RepositorioTurnosCsv repoConFallo = new RepositorioTurnosCsv(tempDir, etapa -> {
             if (etapa == EtapaGuardado.DESPUES_DE_APLICAR_TURNOS) {
@@ -159,7 +188,7 @@ class IntegracionSistemaTest {
                 .obtenerValor().orElseThrow().turnoActual().id());
         assertEquals(List.of(t4), servicioConFallo.consultarFilaEspera().obtenerValor().orElseThrow());
         assertEquals(turnosAntes, Files.readString(repoSano.archivoTurnos(), StandardCharsets.UTF_8));
-        assertEquals(secuenciaAntes, Files.readString(repoSano.archivoSecuencia(), StandardCharsets.UTF_8));
+        assertEquals(secuenciaPrevia, Files.readString(repoSano.archivoSecuencia(), StandardCharsets.UTF_8));
 
         // Reinicio recupera exactamente el estado consistente previo
         TurnoService trasReinicio = TurnoService.iniciar(new RepositorioTurnosCsv(tempDir), RELOJ_FIJO)
@@ -170,7 +199,7 @@ class IntegracionSistemaTest {
     }
 
     @Test
-    @DisplayName("RD-03: Arranque con CSV dañado informa PersistenceFailed sin sobrescribir archivos existentes")
+    @DisplayName("RD-03: Arranque con CSV dañado, vacío o incompleto informa PersistenceFailed sin sobrescribir archivos existentes")
     void verificaArranqueSeguroAnteCsvDanadoRd03() throws IOException {
         RepositorioTurnosCsv repo = new RepositorioTurnosCsv(tempDir);
         String contenidoCorrupto = """
@@ -184,5 +213,22 @@ class IntegracionSistemaTest {
         assertTrue(inicio.esFalloPersistencia());
         assertTrue(inicio.mensaje().contains("No se sobrescribieron"));
         assertEquals(contenidoCorrupto, Files.readString(repo.archivoTurnos(), StandardCharsets.UTF_8));
+
+        // Almacenamiento incompleto: solo existe turnos.csv -> informa error sin crear secuencia.csv ni sobrescribir
+        Files.delete(repo.archivoSecuencia());
+        ResultadoOperacion<TurnoService> inicioIncompleto = TurnoService.iniciar(repo, RELOJ_FIJO);
+        assertTrue(inicioIncompleto.esFalloPersistencia());
+        assertTrue(inicioIncompleto.mensaje().contains("No se sobrescribieron"));
+        assertEquals(contenidoCorrupto, Files.readString(repo.archivoTurnos(), StandardCharsets.UTF_8));
+        assertFalse(Files.exists(repo.archivoSecuencia()));
+
+        // Ambos archivos existen pero vacíos (0 bytes) -> informa error sin sobrescribir con valores iniciales
+        Files.writeString(repo.archivoTurnos(), "", StandardCharsets.UTF_8);
+        Files.writeString(repo.archivoSecuencia(), "", StandardCharsets.UTF_8);
+        ResultadoOperacion<TurnoService> inicioVacios = TurnoService.iniciar(repo, RELOJ_FIJO);
+        assertTrue(inicioVacios.esFalloPersistencia());
+        assertTrue(inicioVacios.mensaje().contains("No se sobrescribieron"));
+        assertEquals("", Files.readString(repo.archivoTurnos(), StandardCharsets.UTF_8));
+        assertEquals("", Files.readString(repo.archivoSecuencia(), StandardCharsets.UTF_8));
     }
 }

@@ -18,7 +18,7 @@ Documento de trazabilidad completo (`SCRUM-11`, `SCRUM-57`, Sprint 4 `v1.0.0`), 
 | **RF-08** | Cancelar turno pendiente (`En espera`) y excluirlo de la fila | `GestorTurnos.cancelarTurno`, `TurnoService.cancelarTurno`, `SgtController.alCancelarTurno` | `GestorTurnosTest#cancelarTurnoEnEsperaLoExcluyeDeFilaYLoConservaEnHistorial`, `SgtControllerTest` | Implementado y probado |
 | **RF-09** | Rechazar cancelación de ID inexistente o no `En espera` | `GestorTurnos.cancelarTurno`, `EstadoTurno.validarTransicion`, `TurnoService.cancelarTurno` → `Rejected` | `GestorTurnosTest#rechazarCancelacionesInvalidasSinAlterarEstado`, `TurnoServiceTest#rechazosYValidacionDeEntradas` | Implementado y probado |
 | **RF-10** | Consultar historial simple (todos los estados y cerrados) | `GestorTurnos.consultarTurnos`, `consultarHistorialTerminales`, `TurnoService`, `SgtController` (`tblHistorial`) | `GestorTurnosTest#consultarHistorialCompletoYTerminales`, `IntegracionSistemaTest#verificaPersistenciaReinicioEHistorialCv07Cv08Cv10`, `SgtControllerTest` | Implementado y probado |
-| **RF-11** | Persistir y recuperar estados, secuencias y asignaciones | `TurnoRepository`, `RepositorioTurnosCsv`, `EstadoPersistido`, `TurnoService.iniciar`, `Main` | `RepositorioTurnosCsvTest#guardaYRecuperaTodosLosEstadosYVentanillas`, `IntegracionSistemaTest#verificaPersistenciaReinicioEHistorialCv07Cv08Cv10` | Implementado y probado |
+| **RF-11** | Persistir y recuperar estados, secuencias y asignaciones | `TurnoRepository`, `RepositorioTurnosCsv`, `EstadoPersistido`, `TurnoService.iniciar`, `Main` | `RepositorioTurnosCsvTest#primeraEjecucionCreaCarpetaYArchivosBaseVacios`, `RepositorioTurnosCsvTest#guardaYRecuperaTodosLosEstadosYVentanillas`, `IntegracionSistemaTest#verificaPersistenciaReinicioEHistorialCv07Cv08Cv10` | Implementado y probado |
 | **RF-12** | Confirmar éxitos, informar rechazos y no anunciar éxito ante fallo de guardado | `ResultadoOperacion` (`Confirmed`, `Rejected`, `PersistenceFailed`), `MensajesAplicacion`, `SgtController` | `TurnoServiceTest#falloDePersistenciaRevierteEstadoEnMemoria`, `IntegracionSistemaTest#verificaInterrupcionControladaCv09`, `SgtControllerTest#falloDePersistenciaInformaErrorYConservaVistasConsistentes` | Implementado y probado |
 
 ---
@@ -52,9 +52,9 @@ Documento de trazabilidad completo (`SCRUM-11`, `SCRUM-57`, Sprint 4 `v1.0.0`), 
 | **RI-01** | Controles visibles para todas las operaciones | `sgt-principal.fxml`, `SgtController` | `SgtControllerTest#cargaFxmlYEjecutaFlujoCompletoConConfirmacionYRechazos` |
 | **RI-02** | Visualización consistente y actualización de vistas | `SgtController.sincronizarVistas`, `alActualizar` | `SgtControllerTest#cargaFxmlYEjecutaFlujoCompletoConConfirmacionYRechazos` |
 | **RI-03** | Etiquetas en español diferenciando `Asignar siguiente`, `Finalizar` y `Cancelar` | `sgt-principal.fxml` | `SgtControllerTest#cargaFxmlYEjecutaFlujoCompletoConConfirmacionYRechazos` |
-| **RD-01** | Almacenamiento local sin red ni cuentas | `ContratoCsv` (`datos/turnos.csv`, `datos/secuencia.csv`), `RepositorioTurnosCsv` | `RepositorioTurnosCsvTest#configuracionPorDefectoApuntaACarpetaDatos` |
+| **RD-01** | Almacenamiento local sin red ni cuentas | `ContratoCsv` (`datos/turnos.csv`, `datos/secuencia.csv`), `RepositorioTurnosCsv` | `RepositorioTurnosCsvTest#configuracionPorDefectoApuntaACarpetaDatos`, `RepositorioTurnosCsvTest#primeraEjecucionCreaCarpetaYArchivosBaseVacios`, `IntegracionSistemaTest#verificaPrimeraEjecucionCreaEstructuraBaseYArrancaNormalmente` |
 | **RD-02** | Integridad de operación ante fallo de guardado | Respaldos/reversión en `RepositorioTurnosCsv` + restauración en memoria en `TurnoService` | `RepositorioTurnosCsvTest#interrupcionControladaRevierteCambiosSinEstadosParciales`, `TurnoServiceTest#falloDePersistenciaRevierteEstadoEnMemoria` |
-| **RD-03** | Validación estricta al iniciar sin sobrescribir archivos dañados | `RepositorioTurnosCsv.cargar`, `TurnoService.iniciar`, `SgtApplication` | `RepositorioTurnosCsvTest#rechazaCsvCorruptosOMalformadosSinSobrescribir`, `IntegracionSistemaTest#verificaArranqueSeguroAnteCsvDanadoRd03` |
+| **RD-03** | Validación estricta al iniciar sin sobrescribir archivos dañados o incompletos | `RepositorioTurnosCsv.cargar`, `TurnoService.iniciar`, `SgtApplication` | `RepositorioTurnosCsvTest#rechazaArchivoFaltanteSinSobrescribirExistente`, `RepositorioTurnosCsvTest#rechazaCsvCorruptosOMalformadosSinSobrescribir`, `IntegracionSistemaTest#verificaArranqueSeguroAnteCsvDanadoRd03` |
 
 ---
 
@@ -70,7 +70,7 @@ Documento de trazabilidad completo (`SCRUM-11`, `SCRUM-57`, Sprint 4 `v1.0.0`), 
 | **RNF-S02, RNF-S03** | Sin secretos embebidos y operación 100 % local | Revisión de repositorio y persistencia en `datos/` | Cumplido |
 | **RNF-S04** | Validación y saneamiento seguro de entradas | `IdVentanilla.desdeTexto`, `GestorTurnos.validarIdEntrada`, `RepositorioTurnosCsv` | Implementado y probado |
 | **RNF-M01** | Separación estricta de responsabilidades por capas | `ArquitecturaCapasTest` sobre clases compiladas en `target/classes` | Implementado y verificado |
-| **RNF-M02, RNF-M03, RNF-M04** | Estándar, pruebas automatizadas JUnit 6 y documentación | `mvn test` (46 pruebas), `README.md`, `ARQUITECTURA.md`, `CONTRATO_CSV.md` | Cumplido |
+| **RNF-M02, RNF-M03, RNF-M04** | Estándar, pruebas automatizadas JUnit 6 y documentación | `mvn test`, `README.md`, `ARQUITECTURA.md`, `CONTRATO_CSV.md` | Cumplido |
 | **RNF-M05** | Revisión final de oportunidades reales de mejora | [REVISION_FINAL.md](REVISION_FINAL.md) | Cumplido |
 | **RNF-R01** | Recuperación íntegra tras cierre normal | `RepositorioTurnosCsvTest`, `IntegracionSistemaTest#verificaPersistenciaReinicioEHistorialCv07Cv08Cv10` | Implementado y probado |
 | **RNF-R02** | Integridad ante rechazos | `GestorTurnosTest`, `TurnoServiceTest`, `SgtControllerTest` | Implementado y probado |
