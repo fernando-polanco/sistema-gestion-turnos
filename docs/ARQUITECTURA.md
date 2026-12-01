@@ -7,8 +7,8 @@ El proyecto sigue una separación por capas para mantener la lógica de negocio 
 | Capa | Paquete | Responsabilidad | Dependencias permitidas |
 |---|---|---|---|
 | **Dominio** | `mx.uady.dominio` | Modelo inmutable (`Turno`, `Ventanilla`), estados (`EstadoTurno`), ventanillas fijas (`IdVentanilla`), validaciones del ciclo de vida, cola única FIFO y motor de atención (`GestorTurnos`). | Ninguna dependencia externa (solo JDK estándar). Sin JavaFX ni I/O. |
-| **Aplicación** | `mx.uady.aplicacion` | Orquestación de casos de uso y resultados tipados sobre el dominio y el repositorio (Sprint 3). | `mx.uady.dominio` |
-| **Persistencia** | `mx.uady.persistencia` | Puerto `TurnoRepository` y almacenamiento local atómico en CSV (Sprint 2). | `mx.uady.dominio` |
+| **Aplicación** | `mx.uady.aplicacion` | Orquestación de casos de uso (`TurnoService`), instantánea observable (`EstadoSistema`), mensajes centralizados en español (`MensajesAplicacion`) y resultados tipados (`Confirmed`, `Rejected`, `PersistenceFailed`). | `mx.uady.dominio`, `mx.uady.persistencia` |
+| **Persistencia** | `mx.uady.persistencia` | Puerto `TurnoRepository`, instantánea `EstadoPersistido`, contrato `ContratoCsv` y adaptador `RepositorioTurnosCsv` en `datos/` con Apache Commons CSV (Sprint 2). | `mx.uady.dominio` |
 | **Interfaz** | `mx.uady.interfaz` | Vistas JavaFX (FXML/CSS) y controladores delgados (Sprint 4). | `mx.uady.aplicacion`, `mx.uady.dominio` |
 
 ## 2. Reglas de negocio e invariantes del dominio
@@ -22,7 +22,12 @@ El proyecto sigue una separación por capas para mantener la lógica de negocio 
   - `EN_ESPERA` → `CANCELADO` (estado terminal)
   - `EN_ATENCION` → `ATENDIDO` (estado terminal, al finalizar atención)
 
-## 3. Ejecución de pruebas
+## 3. Persistencia y trazabilidad
+
+- Persistencia local en `datos/turnos.csv` y `datos/secuencia.csv`: [CONTRATO_CSV.md](CONTRATO_CSV.md).
+- Trazabilidad de requisitos, casos de verificación (`CV-01`–`CV-10`) y pruebas: [MATRIZ_TRAZABILIDAD.md](MATRIZ_TRAZABILIDAD.md).
+
+## 4. Ejecución de pruebas
 
 ```bash
 mvn test

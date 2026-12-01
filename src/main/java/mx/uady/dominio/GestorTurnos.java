@@ -12,7 +12,8 @@ import java.util.Optional;
 
 /**
  * Motor del dominio que gestiona el registro de turnos, la cola única FIFO
- * y la asignación y finalización de atención en las tres ventanillas fijas (V01–V03).
+ * la cancelación de turnos en espera, la consulta histórica y la atención en las
+ * tres ventanillas fijas (V01–V03).
  *
  * <p>Garantiza todas las invariantes de negocio: orden FIFO por secuencia monotónica,
  * unicidad de identificadores y secuencias, máximo un turno en atención por ventanilla,
@@ -292,13 +293,14 @@ public final class GestorTurnos {
     }
 
     /**
-     * Cancela un turno únicamente si existe y su estado actual es EN_ESPERA.
+     * Cancela un turno únicamente si existe y su estado actual es {@link EstadoTurno#EN_ESPERA}
+     * (RF-08, RF-09, RN-07, RN-09).
      *
-     * <p>El turno pasa a CANCELADO, se excluye de la fila de espera y
+     * <p>El turno pasa a {@link EstadoTurno#CANCELADO}, se excluye de la fila de espera y
      * permanece en el historial. Si la operación es rechazada, no se altera el estado.</p>
      *
      * @param idTurno identificador del turno a cancelar.
-     * @return turno actualizado en estado CANCELADO.
+     * @return turno actualizado en estado {@link EstadoTurno#CANCELADO}.
      * @throws ExcepcionDominio si el identificador es inválido, no existe o no está en espera.
      */
     public Turno cancelarTurno(String idTurno) {
@@ -327,7 +329,7 @@ public final class GestorTurnos {
      *
      * @param idTurno identificador del turno.
      * @return turno encontrado o vacío si no existe.
-     * @throws ExcepcionDominio si el identificador es nulo o vacío.
+     * @throws ExcepcionDominio si el identificador es nulo, vacío o contiene caracteres inválidos.
      */
     public Optional<Turno> consultarTurno(String idTurno) {
         String idNormalizado = validarIdEntrada(idTurno);
@@ -335,7 +337,8 @@ public final class GestorTurnos {
     }
 
     /**
-     * Devuelve todos los turnos registrados en el sistema ordenados por secuencia ascendente.
+     * Devuelve todos los turnos registrados en el sistema ordenados por secuencia ascendente
+     * (RF-10).
      *
      * @return lista inmutable de todos los turnos.
      */
@@ -346,12 +349,10 @@ public final class GestorTurnos {
     }
 
     /**
-     * Devuelve los turnos que han alcanzado un estado terminal:
-     * ATENDIDO o CANCELADO.
+     * Devuelve el historial de turnos con estado terminal ({@link EstadoTurno#ATENDIDO} y
+     * {@link EstadoTurno#CANCELADO}) ordenados por secuencia ascendente (SCRUM-8, SCRUM-31, CV-10).
      *
-     * <p>Los resultados se ordenan por secuencia de llegada.</p>
-     *
-     * @return lista inmutable de turnos atendidos o cancelados.
+     * @return lista inmutable de turnos atendidos y cancelados.
      */
     public List<Turno> consultarHistorialTerminales() {
         return turnosPorId.values().stream()
