@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -49,11 +50,18 @@ class TurnoTest {
     }
 
     @Test
-    @DisplayName("Transiciones válidas preservan inmutabilidad del turno original")
+    @DisplayName("SCRUM-47: Transiciones válidas preservan inmutabilidad y etiquetas de estado")
     void transicionesValidasPreservanInmutabilidad() {
         Turno enEspera = Turno.registrar("T-001", 1L, FECHA_BASE);
-        Turno enAtencion = enEspera.iniciarAtencion(IdVentanilla.V02);
+        assertEquals("En espera", enEspera.estado().etiqueta());
+        assertFalse(enEspera.estado().esTerminal());
+        assertTrue(enEspera.estado().puedeTransicionarA(EstadoTurno.EN_ATENCION));
+        assertTrue(enEspera.estado().puedeTransicionarA(EstadoTurno.CANCELADO));
+        assertFalse(enEspera.estado().puedeTransicionarA(null));
 
+        Turno enAtencion = enEspera.iniciarAtencion(IdVentanilla.V02);
+        assertEquals("En atención", enAtencion.estado().etiqueta());
+        assertFalse(enAtencion.estado().esTerminal());
         assertNotSame(enEspera, enAtencion);
         assertEquals(EstadoTurno.EN_ESPERA, enEspera.estado());
         assertNull(enEspera.ventanillaAsignada());
@@ -61,6 +69,7 @@ class TurnoTest {
         assertEquals(IdVentanilla.V02, enAtencion.ventanillaAsignada());
 
         Turno atendido = enAtencion.finalizarAtencion();
+        assertEquals("Atendido", atendido.estado().etiqueta());
         assertNotSame(enAtencion, atendido);
         assertEquals(EstadoTurno.EN_ATENCION, enAtencion.estado());
         assertEquals(EstadoTurno.ATENDIDO, atendido.estado());
@@ -68,13 +77,14 @@ class TurnoTest {
 
         Turno otroEnEspera = Turno.registrar("T-002", 2L, FECHA_BASE);
         Turno cancelado = otroEnEspera.cancelar();
+        assertEquals("Cancelado", cancelado.estado().etiqueta());
         assertEquals(EstadoTurno.EN_ESPERA, otroEnEspera.estado());
         assertEquals(EstadoTurno.CANCELADO, cancelado.estado());
         assertNull(cancelado.ventanillaAsignada());
     }
 
     @Test
-    @DisplayName("Rechazar transiciones inválidas según el ciclo de vida del turno")
+    @DisplayName("SCRUM-47: Rechazar transiciones inválidas y validar estados terminales")
     void rechazaTransicionesInvalidas() {
         Turno enEspera = Turno.registrar("T-001", 1L, FECHA_BASE);
         Turno enAtencion = enEspera.iniciarAtencion(IdVentanilla.V01);
@@ -83,6 +93,8 @@ class TurnoTest {
 
         assertThrows(ExcepcionDominio.class, () -> enEspera.iniciarAtencion(null));
         assertThrows(ExcepcionDominio.class, enEspera::finalizarAtencion);
+        assertThrows(ExcepcionDominio.class,
+                () -> EstadoTurno.EN_ESPERA.validarTransicion("T-001", null));
 
         assertThrows(ExcepcionDominio.class, () -> enAtencion.iniciarAtencion(IdVentanilla.V02));
         assertThrows(ExcepcionDominio.class, enAtencion::cancelar);

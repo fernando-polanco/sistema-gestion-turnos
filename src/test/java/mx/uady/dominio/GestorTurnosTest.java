@@ -11,10 +11,11 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@DisplayName("Pruebas del motor FIFO y ventanillas en GestorTurnos")
+@DisplayName("Pruebas del motor FIFO, ventanillas, cancelación e historial en GestorTurnos")
 class GestorTurnosTest {
 
     private static final ZoneId ZONA = ZoneId.of("America/Merida");
@@ -45,8 +46,12 @@ class GestorTurnosTest {
     }
 
     @Test
-    @DisplayName("El orden FIFO se determina por secuencia incluso con reloj fijo e IDs desordenados")
-    void ordenFifoDependeDeSecuenciaYNoDeRelojNiId() {
+    @DisplayName("SCRUM-46: El orden FIFO depende de la secuencia, maneja cola vacía y excluye cancelados")
+    void ordenFifoDependeDeSecuenciaYExcluyeCanceladosYColaVacia() {
+        GestorTurnos vacio = new GestorTurnos(RELOJ_FIJO);
+        assertTrue(vacio.consultarFilaEspera().isEmpty());
+        assertTrue(vacio.obtenerSiguienteEnEspera().isEmpty());
+
         LocalDateTime mismaHora = LocalDateTime.of(2026, 11, 29, 10, 0);
         Turno t10 = Turno.registrar("T-010", 1L, mismaHora);
         Turno t2 = Turno.registrar("T-002", 2L, mismaHora);
@@ -58,10 +63,17 @@ class GestorTurnosTest {
         List<Turno> fila = gestor.consultarFilaEspera();
         assertEquals(List.of(t10, t2, t1), fila);
         assertEquals(t10, gestor.obtenerSiguienteEnEspera().orElseThrow());
+
+        gestor.cancelarTurno("T-002");
+        assertEquals(List.of(t10, t1), gestor.consultarFilaEspera());
+        assertEquals(t10.id(), gestor.asignarSiguienteTurno(IdVentanilla.V01).id());
+        assertEquals(t1.id(), gestor.asignarSiguienteTurno(IdVentanilla.V02).id());
+        assertTrue(gestor.consultarFilaEspera().isEmpty());
+        assertTrue(gestor.obtenerSiguienteEnEspera().isEmpty());
     }
 
     @Test
-    @DisplayName("CV-01: Consultar ventanillas libres y asignar en orden FIFO desde V02 y V01")
+    @DisplayName("CV-01 y SCRUM-48: Consultar ventanillas libres y asignar en orden FIFO desde V02 y V01")
     void asignarSiguienteTurnoRespetaFifoYVentanillas() {
         GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
         List<Ventanilla> iniciales = gestor.consultarVentanillas();
@@ -91,7 +103,7 @@ class GestorTurnosTest {
     }
 
     @Test
-    @DisplayName("CV-02 y CV-03: Rechazar asignaciones con fila vacía, ventanilla ocupada o entrada nula")
+    @DisplayName("CV-02, CV-03 y SCRUM-48: Rechazar asignaciones con fila vacía, ventanilla ocupada o entrada nula")
     void rechazarAsignacionesInvalidasSinAlterarEstado() {
         GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
 
@@ -123,7 +135,7 @@ class GestorTurnosTest {
     }
 
     @Test
-    @DisplayName("CV-04: Finalizar atención libera la ventanilla y permite asignar el siguiente turno")
+    @DisplayName("CV-04 y SCRUM-48: Finalizar atención libera la ventanilla y permite asignar el siguiente turno")
     void finalizarAtencionLiberaVentanillaYPermiteNuevaAsignacion() {
         GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
         Turno t1 = gestor.registrarTurno();
@@ -158,6 +170,99 @@ class GestorTurnosTest {
         assertTrue(gestor.consultarVentanilla(IdVentanilla.V01).estaOcupada());
         assertEquals(t1.id(), gestor.consultarVentanilla(IdVentanilla.V01).turnoActual().id());
         assertFalse(gestor.consultarVentanilla(IdVentanilla.V02).estaOcupada());
+    }
+
+    @Test
+    @DisplayName("CV-05, SCRUM-28 y SCRUM-49: Cancelar un turno En espera lo excluye de la fila y lo conserva en historial")
+    void cancelarTurnoEnEsperaLoExcluyeDeFilaYLoConservaEnHistorial() {
+        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
+        Turno t1 = gestor.registrarTurno();
+        Turno t2 = gestor.registrarTurno();
+        Turno t3 = gestor.registrarTurno();
+
+        Turno cancelado = gestor.cancelarTurno(" " + t2.id() + " ");
+
+        assertEquals(t2.id(), cancelado.id());
+        assertEquals(EstadoTurno.CANCELADO, cancelado.estado());
+        assertNull(cancelado.ventanillaAsignada());
+        assertEquals(t2.fechaHoraRegistro(), cancelado.fechaHoraRegistro());
+
+        assertEquals(List.of(t1, t3), gestor.consultarFilaEspera());
+
+        Turno asignado1 = gestor.asignarSiguienteTurno(IdVentanilla.V01);
+        Turno asignado2 = gestor.asignarSiguienteTurno(IdVentanilla.V02);
+        assertEquals(t1.id(), asignado1.id());
+        assertEquals(t3.id(), asignado2.id());
+        assertTrue(gestor.consultarFilaEspera().isEmpty());
+
+        assertEquals(cancelado, gestor.consultarTurno(t2.id()).orElseThrow());
+        assertEquals(List.of(cancelado), gestor.consultarHistorialTerminales());
+        assertEquals(3, gestor.consultarTurnos().size());
+    }
+
+    @Test
+    @DisplayName("CV-06, RF-09, SCRUM-29 y SCRUM-49: Rechazar cancelaciones inválidas sin alterar estado ni cola")
+    void rechazarCancelacionesInvalidasSinAlterarEstado() {
+        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
+        Turno t1Atendido = gestor.registrarTurno();
+        Turno t2EnAtencion = gestor.registrarTurno();
+        Turno t3Cancelado = gestor.registrarTurno();
+        Turno t4EnEspera = gestor.registrarTurno();
+
+        gestor.asignarSiguienteTurno(IdVentanilla.V01);
+        gestor.finalizarAtencion(IdVentanilla.V01);
+        gestor.asignarSiguienteTurno(IdVentanilla.V02);
+        gestor.cancelarTurno(t3Cancelado.id());
+
+        List<Turno> filaAntes = gestor.consultarFilaEspera();
+        List<Turno> todosAntes = gestor.consultarTurnos();
+
+        assertThrows(ExcepcionDominio.class, () -> gestor.cancelarTurno(null));
+        assertThrows(ExcepcionDominio.class, () -> gestor.cancelarTurno("   "));
+        assertThrows(ExcepcionDominio.class, () -> gestor.cancelarTurno("T-001\n"));
+        assertThrows(ExcepcionDominio.class, () -> gestor.cancelarTurno("T-999"));
+
+        ExcepcionDominio errorEnAtencion = assertThrows(ExcepcionDominio.class,
+                () -> gestor.cancelarTurno(t2EnAtencion.id()));
+        assertTrue(errorEnAtencion.getMessage().contains(t2EnAtencion.id()));
+
+        ExcepcionDominio errorAtendido = assertThrows(ExcepcionDominio.class,
+                () -> gestor.cancelarTurno(t1Atendido.id()));
+        assertTrue(errorAtendido.getMessage().contains(t1Atendido.id()));
+
+        ExcepcionDominio errorYaCancelado = assertThrows(ExcepcionDominio.class,
+                () -> gestor.cancelarTurno(t3Cancelado.id()));
+        assertTrue(errorYaCancelado.getMessage().contains(t3Cancelado.id()));
+
+        assertTrue(gestor.consultarVentanilla(IdVentanilla.V02).estaOcupada());
+        assertEquals(t2EnAtencion.id(), gestor.consultarVentanilla(IdVentanilla.V02).turnoActual().id());
+        assertEquals(List.of(t4EnEspera), gestor.consultarFilaEspera());
+        assertEquals(filaAntes, gestor.consultarFilaEspera());
+        assertEquals(todosAntes, gestor.consultarTurnos());
+    }
+
+    @Test
+    @DisplayName("RF-10, SCRUM-31 y CV-10: Consultar historial completo y de estados terminales")
+    void consultarHistorialCompletoYTerminales() {
+        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
+        Turno t1 = gestor.registrarTurno();
+        Turno t2 = gestor.registrarTurno();
+        Turno t3 = gestor.registrarTurno();
+        Turno t4 = gestor.registrarTurno();
+
+        gestor.asignarSiguienteTurno(IdVentanilla.V01);
+        Turno atendido = gestor.finalizarAtencion(IdVentanilla.V01);
+        Turno enAtencion = gestor.asignarSiguienteTurno(IdVentanilla.V02);
+        Turno cancelado = gestor.cancelarTurno(t3.id());
+
+        List<Turno> todos = gestor.consultarTurnos();
+        assertEquals(4, todos.size());
+        assertEquals(List.of(atendido, enAtencion, cancelado, t4), todos);
+
+        List<Turno> terminales = gestor.consultarHistorialTerminales();
+        assertEquals(List.of(atendido, cancelado), terminales);
+        assertEquals(t1.fechaHoraRegistro(), atendido.fechaHoraRegistro());
+        assertEquals(t3.fechaHoraRegistro(), cancelado.fechaHoraRegistro());
     }
 
     @Test
@@ -198,163 +303,16 @@ class GestorTurnosTest {
     }
 
     @Test
-    @DisplayName("Consultar turno valida entradas vacías o nulas")
+    @DisplayName("Consultar turno valida entradas vacías, nulas o con caracteres de control")
     void consultarTurnoValidaEntrada() {
         GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
         Turno t1 = gestor.registrarTurno();
 
         assertEquals(t1, gestor.consultarTurno("T-001").orElseThrow());
+        assertEquals(t1, gestor.consultarTurno(" T-001 ").orElseThrow());
         assertTrue(gestor.consultarTurno("T-999").isEmpty());
         assertThrows(ExcepcionDominio.class, () -> gestor.consultarTurno(null));
         assertThrows(ExcepcionDominio.class, () -> gestor.consultarTurno("   "));
-    }
-
-    @Test
-    @DisplayName("SCRUM-28: Cancelar turno en espera lo excluye de la fila y lo conserva en historial")
-    void cancelarTurnoEnEsperaLoExcluyeDeFilaYLoConservaEnHistorial() {
-        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
-
-        Turno t1 = gestor.registrarTurno();
-        Turno t2 = gestor.registrarTurno();
-        Turno t3 = gestor.registrarTurno();
-
-        Turno cancelado = gestor.cancelarTurno(" " + t2.id() + " ");
-
-        assertEquals(t2.id(), cancelado.id());
-        assertEquals(EstadoTurno.CANCELADO, cancelado.estado());
-        assertEquals(null, cancelado.ventanillaAsignada());
-
-        assertEquals(List.of(t1, t3), gestor.consultarFilaEspera());
-
-        assertEquals(t1.id(),
-                gestor.asignarSiguienteTurno(IdVentanilla.V01).id());
-
-        assertEquals(t3.id(),
-                gestor.asignarSiguienteTurno(IdVentanilla.V02).id());
-
-        assertTrue(gestor.consultarFilaEspera().isEmpty());
-
-        assertEquals(cancelado,
-                gestor.consultarTurno(t2.id()).orElseThrow());
-
-        assertEquals(3, gestor.consultarTurnos().size());
-    }
-
-    @Test
-    @DisplayName("SCRUM-29: Rechazar cancelaciones inválidas sin alterar el sistema")
-    void rechazarCancelacionesInvalidasSinAlterarEstado() {
-        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
-
-        Turno t1 = gestor.registrarTurno();
-        Turno t2 = gestor.registrarTurno();
-        Turno t3 = gestor.registrarTurno();
-        Turno t4 = gestor.registrarTurno();
-
-        // Crear un turno atendido.
-        gestor.asignarSiguienteTurno(IdVentanilla.V01);
-        gestor.finalizarAtencion(IdVentanilla.V01);
-
-        // Crear un turno en atención.
-        gestor.asignarSiguienteTurno(IdVentanilla.V02);
-
-        // Crear un turno previamente cancelado.
-        gestor.cancelarTurno(t3.id());
-
-        List<Turno> filaAntes = gestor.consultarFilaEspera();
-        List<Turno> turnosAntes = gestor.consultarTurnos();
-
-        // Identificadores inválidos.
-        assertThrows(ExcepcionDominio.class,
-                () -> gestor.cancelarTurno(null));
-
-        assertThrows(ExcepcionDominio.class,
-                () -> gestor.cancelarTurno("   "));
-
-        assertThrows(ExcepcionDominio.class,
-                () -> gestor.cancelarTurno("T-001\n"));
-
-        // Turno inexistente.
-        assertThrows(ExcepcionDominio.class,
-                () -> gestor.cancelarTurno("T-999"));
-
-        // Turno en atención.
-        assertThrows(ExcepcionDominio.class,
-                () -> gestor.cancelarTurno(t2.id()));
-
-        // Turno atendido.
-        assertThrows(ExcepcionDominio.class,
-                () -> gestor.cancelarTurno(t1.id()));
-
-        // Turno previamente cancelado.
-        assertThrows(ExcepcionDominio.class,
-                () -> gestor.cancelarTurno(t3.id()));
-
-        // Comprobar que el sistema no sufrió modificaciones.
-        assertEquals(filaAntes, gestor.consultarFilaEspera());
-        assertEquals(turnosAntes, gestor.consultarTurnos());
-
-        assertTrue(gestor.consultarVentanilla(IdVentanilla.V02).estaOcupada());
-        assertEquals(t2.id(),
-                gestor.consultarVentanilla(IdVentanilla.V02).turnoActual().id());
-
-        assertEquals(EstadoTurno.EN_ESPERA, t4.estado());
-    }
-
-    @Test
-    @DisplayName("SCRUM-31: Consultar historial completo y terminales")
-    void consultarHistorialCompletoYTerminales() {
-        GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
-
-        Turno t1 = gestor.registrarTurno();
-        Turno t2 = gestor.registrarTurno();
-        Turno t3 = gestor.registrarTurno();
-        Turno t4 = gestor.registrarTurno();
-
-        // T1 pasa a ATENDIDO.
-        gestor.asignarSiguienteTurno(IdVentanilla.V01);
-        gestor.finalizarAtencion(IdVentanilla.V01);
-
-        // T2 pasa a CANCELADO.
-        gestor.cancelarTurno(t2.id());
-
-        // T3 permanece EN_ESPERA.
-        // T4 permanece EN_ESPERA.
-
-        List<Turno> historialCompleto = gestor.consultarTurnos();
-        List<Turno> historialTerminales = gestor.consultarHistorialTerminales();
-
-        // Comprobar identificadores del historial completo.
-        assertEquals(
-                List.of(t1.id(), t2.id(), t3.id(), t4.id()),
-                historialCompleto.stream()
-                        .map(Turno::id)
-                        .toList()
-        );
-
-        // Comprobar estados actuales.
-        assertEquals(
-                List.of(
-                        EstadoTurno.ATENDIDO,
-                        EstadoTurno.CANCELADO,
-                        EstadoTurno.EN_ESPERA,
-                        EstadoTurno.EN_ESPERA
-                ),
-                historialCompleto.stream()
-                        .map(Turno::estado)
-                        .toList()
-        );
-
-        // Comprobar identificadores del historial terminal.
-        assertEquals(
-                List.of(t1.id(), t2.id()),
-                historialTerminales.stream()
-                        .map(Turno::id)
-                        .toList()
-        );
-
-        assertEquals(EstadoTurno.ATENDIDO, historialTerminales.get(0).estado());
-        assertEquals(EstadoTurno.CANCELADO, historialTerminales.get(1).estado());
-
-        assertEquals(List.of(t3, t4), gestor.consultarFilaEspera());
+        assertThrows(ExcepcionDominio.class, () -> gestor.consultarTurno("T-001\r\n"));
     }
 }

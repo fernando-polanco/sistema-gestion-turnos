@@ -330,10 +330,8 @@ public final class GestorTurnos {
      * @throws ExcepcionDominio si el identificador es nulo o vacío.
      */
     public Optional<Turno> consultarTurno(String idTurno) {
-        if (idTurno == null || idTurno.isBlank()) {
-            throw new ExcepcionDominio("El identificador del turno no puede estar vacío.");
-        }
-        return Optional.ofNullable(turnosPorId.get(idTurno.strip()));
+        String idNormalizado = validarIdEntrada(idTurno);
+        return Optional.ofNullable(turnosPorId.get(idNormalizado));
     }
 
     /**
