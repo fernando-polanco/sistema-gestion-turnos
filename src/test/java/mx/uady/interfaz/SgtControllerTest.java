@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("Pruebas de integración de interfaz JavaFX: FXML + SgtController + TurnoService + CSV")
@@ -57,8 +58,8 @@ class SgtControllerTest {
     }
 
     @Test
-    @DisplayName("RI-01, RI-03, SCRUM-38 a SCRUM-45: Carga FXML y flujos completos sincronizando vistas")
-    void cargaFxmlYEjecutaFlujoCompletoConConfirmacionYRechazos() throws Exception {
+    @DisplayName("RI-01, RI-03, SCRUM-38 a SCRUM-45: Carga FXML sin botones de asignación manual y flujo automático")
+    void cargaFxmlYEjecutaFlujoAutomaticoCompletoConConfirmacionYRechazos() throws Exception {
         RepositorioTurnosCsv repo = new RepositorioTurnosCsv(tempDir);
         TurnoService servicio = TurnoService.iniciar(repo, RELOJ_FIJO).obtenerValor().orElseThrow();
 
@@ -77,11 +78,11 @@ class SgtControllerTest {
         );
 
         ejecutarEnJavaFx(() -> {
-            // Verificar etiquetas requeridas por RI-01 y RI-03
+            // Verificar etiquetas requeridas y eliminación de botones de asignación manual
             assertEquals("Registrar turno", vista.btnRegistrarTurno.getText());
-            assertEquals("Asignar siguiente", vista.btnAsignarV01.getText());
-            assertEquals("Asignar siguiente", vista.btnAsignarV02.getText());
-            assertEquals("Asignar siguiente", vista.btnAsignarV03.getText());
+            assertNull(vista.raiz.lookup("#btnAsignarV01"));
+            assertNull(vista.raiz.lookup("#btnAsignarV02"));
+            assertNull(vista.raiz.lookup("#btnAsignarV03"));
             assertEquals("Finalizar", vista.btnFinalizarV01.getText());
             assertEquals("Finalizar", vista.btnFinalizarV02.getText());
             assertEquals("Finalizar", vista.btnFinalizarV03.getText());
@@ -97,55 +98,76 @@ class SgtControllerTest {
             vista.controller.alIrAVentanillas();
             assertEquals(0, vista.tabPrincipal.getSelectionModel().getSelectedIndex());
 
-            // Registrar T-001, T-002, T-003 (SCRUM-41, SCRUM-45)
+            // Registrar T-001, T-002, T-003 -> asignación automática por prioridad V01 > V02 > V03
             vista.controller.alRegistrarTurno();
-            vista.controller.alRegistrarTurno();
-            vista.controller.alRegistrarTurno();
-            assertEquals(3, vista.tblFilaEspera.getItems().size());
-            assertEquals("T-001", vista.tblFilaEspera.getItems().getFirst().id());
-            assertEquals("En espera", vista.tblFilaEspera.getItems().getFirst().estado().etiqueta());
+            assertEquals("En atención", vista.lblEstadoV01.getText());
+            assertTrue(vista.lblTurnoV01.getText().contains("T-001"));
 
-            // Asignar T-001 en V02 (SCRUM-39, SCRUM-44)
-            vista.controller.alAsignarV02();
+            vista.controller.alRegistrarTurno();
             assertEquals("En atención", vista.lblEstadoV02.getText());
-            assertTrue(vista.lblTurnoV02.getText().contains("T-001"));
-            assertEquals("CONFIRMADO", vista.lblTipoMensaje.getText());
-            assertEquals(2, vista.tblFilaEspera.getItems().size());
+            assertTrue(vista.lblTurnoV02.getText().contains("T-002"));
 
-            // Rechazar asignación sobre V02 ocupada (CV-02, SCRUM-44)
-            vista.controller.alAsignarV02();
+            vista.controller.alRegistrarTurno();
+            assertEquals("En atención", vista.lblEstadoV03.getText());
+            assertTrue(vista.lblTurnoV03.getText().contains("T-003"));
+            assertEquals(0, vista.tblFilaEspera.getItems().size());
+
+            // Registrar T-004 y T-005 con las tres ventanillas ocupadas -> esperan en fila FIFO
+            vista.controller.alRegistrarTurno();
+            vista.controller.alRegistrarTurno();
+            assertEquals(2, vista.tblFilaEspera.getItems().size());
+            assertEquals("T-004", vista.tblFilaEspera.getItems().get(0).id());
+            assertEquals("T-005", vista.tblFilaEspera.getItems().get(1).id());
+
+            // Rechazar cancelación de turno en atención (T-002)
+            vista.txtIdCancelar.setText("T-002");
+            vista.controller.alCancelarTurno();
             assertEquals("RECHAZADO", vista.lblTipoMensaje.getText());
             assertTrue(vista.lblMensajeOperacion.getText().contains("V02"));
 
-            // SCRUM-30 / RNF-U04: Intentar cancelar T-002 y rechazar confirmación -> sin cambios
-            vista.txtIdCancelar.setText("T-002");
+            // SCRUM-30 / RNF-U04: Intentar cancelar T-004 y rechazar confirmación -> sin cambios
+            vista.txtIdCancelar.setText("T-004");
             confirmarCancelacion.set(false);
             vista.controller.alCancelarTurno();
             assertNotNull(turnoConsultadoEnConfirmacion.get());
-            assertEquals("T-002", turnoConsultadoEnConfirmacion.get().id());
+            assertEquals("T-004", turnoConsultadoEnConfirmacion.get().id());
             assertEquals("CANCELACIÓN ABORTADA", vista.lblTipoMensaje.getText());
             assertEquals(2, vista.tblFilaEspera.getItems().size());
 
-            // SCRUM-30 / SCRUM-42: Confirmar cancelación de T-002
+            // SCRUM-30 / SCRUM-42: Confirmar cancelación de T-004
             confirmarCancelacion.set(true);
             vista.controller.alCancelarTurno();
             assertEquals("CONFIRMADO", vista.lblTipoMensaje.getText());
             assertEquals("", vista.txtIdCancelar.getText());
             assertEquals(1, vista.tblFilaEspera.getItems().size());
-            assertEquals("T-003", vista.tblFilaEspera.getItems().getFirst().id());
+            assertEquals("T-005", vista.tblFilaEspera.getItems().getFirst().id());
 
-            // Finalizar atención en V02 (SCRUM-39, SCRUM-42)
+            // Finalizar atención en V02 -> asigna automáticamente T-005 a V02
+            vista.controller.alFinalizarV02();
+            assertEquals("CONFIRMADO", vista.lblTipoMensaje.getText());
+            assertEquals("En atención", vista.lblEstadoV02.getText());
+            assertTrue(vista.lblTurnoV02.getText().contains("T-005"));
+            assertTrue(vista.tblFilaEspera.getItems().isEmpty());
+
+            // Finalizar V02 sin fila pendiente -> V02 queda libre
             vista.controller.alFinalizarV02();
             assertEquals("Libre", vista.lblEstadoV02.getText());
             assertEquals("Sin turno asignado", vista.lblTurnoV02.getText());
 
-            // SCRUM-43: Historial completo (3 turnos) vs cerrados (Atendido + Cancelado = 2 turnos)
-            assertEquals(3, vista.tblHistorial.getItems().size());
+            // Finalizar V01 sin fila pendiente -> V01 queda libre; siguiente registro prioriza V01 sobre V02
+            vista.controller.alFinalizarV01();
+            vista.controller.alRegistrarTurno(); // T-006
+            assertEquals("En atención", vista.lblEstadoV01.getText());
+            assertTrue(vista.lblTurnoV01.getText().contains("T-006"));
+            assertEquals("Libre", vista.lblEstadoV02.getText());
+
+            // SCRUM-43: Historial completo (6 turnos) vs cerrados (Atendido T-002, T-005, T-001 + Cancelado T-004 = 4)
+            assertEquals(6, vista.tblHistorial.getItems().size());
             vista.rbHistorialTerminales.setSelected(true);
             vista.controller.alCambiarModoHistorial();
-            assertEquals(2, vista.tblHistorial.getItems().size());
+            assertEquals(4, vista.tblHistorial.getItems().size());
             assertEquals(EstadoTurno.ATENDIDO, vista.tblHistorial.getItems().get(0).estado());
-            assertEquals(EstadoTurno.CANCELADO, vista.tblHistorial.getItems().get(1).estado());
+            assertEquals(EstadoTurno.CANCELADO, vista.tblHistorial.getItems().get(2).estado());
         });
 
         assertTrue(erroresCriticos.isEmpty());
@@ -156,7 +178,10 @@ class SgtControllerTest {
     void falloDePersistenciaInformaErrorYConservaVistasConsistentes() throws Exception {
         RepositorioTurnosCsv repoSano = new RepositorioTurnosCsv(tempDir);
         TurnoService servicioSano = TurnoService.iniciar(repoSano, RELOJ_FIJO).obtenerValor().orElseThrow();
-        servicioSano.registrarTurno();
+        servicioSano.registrarTurno(); // T-001 -> V01
+        servicioSano.registrarTurno(); // T-002 -> V02
+        servicioSano.registrarTurno(); // T-003 -> V03
+        servicioSano.registrarTurno(); // T-004 -> En espera
 
         RepositorioTurnosCsv repoConFallo = new RepositorioTurnosCsv(tempDir, etapa -> {
             if (etapa == EtapaGuardado.DESPUES_DE_APLICAR_TURNOS) {
@@ -176,12 +201,14 @@ class SgtControllerTest {
 
         ejecutarEnJavaFx(() -> {
             assertEquals(1, vista.tblFilaEspera.getItems().size());
-            vista.controller.alAsignarV01();
+            vista.controller.alFinalizarV01();
 
             assertEquals("ERROR DE PERSISTENCIA", vista.lblTipoMensaje.getText());
             assertFalse(erroresNotificados.isEmpty());
-            assertEquals("Libre", vista.lblEstadoV01.getText());
+            assertEquals("En atención", vista.lblEstadoV01.getText());
+            assertTrue(vista.lblTurnoV01.getText().contains("T-001"));
             assertEquals(1, vista.tblFilaEspera.getItems().size());
+            assertEquals("T-004", vista.tblFilaEspera.getItems().getFirst().id());
         });
     }
 
@@ -222,6 +249,7 @@ class SgtControllerTest {
     }
 
     private static final class ContextoVista {
+        final Parent raiz;
         final SgtController controller;
         final TabPane tabPrincipal;
         final Label lblTipoMensaje;
@@ -229,11 +257,10 @@ class SgtControllerTest {
         final Label lblEstadoV01;
         final Label lblEstadoV02;
         final Label lblEstadoV03;
+        final Label lblTurnoV01;
         final Label lblTurnoV02;
+        final Label lblTurnoV03;
         final Button btnRegistrarTurno;
-        final Button btnAsignarV01;
-        final Button btnAsignarV02;
-        final Button btnAsignarV03;
         final Button btnFinalizarV01;
         final Button btnFinalizarV02;
         final Button btnFinalizarV03;
@@ -245,6 +272,7 @@ class SgtControllerTest {
 
         @SuppressWarnings("unchecked")
         ContextoVista(Parent raiz, SgtController controller) {
+            this.raiz = raiz;
             this.controller = controller;
             this.tabPrincipal = (TabPane) raiz.lookup("#tabPrincipal");
             this.lblTipoMensaje = (Label) raiz.lookup("#lblTipoMensaje");
@@ -252,11 +280,10 @@ class SgtControllerTest {
             this.lblEstadoV01 = (Label) raiz.lookup("#lblEstadoV01");
             this.lblEstadoV02 = (Label) raiz.lookup("#lblEstadoV02");
             this.lblEstadoV03 = (Label) raiz.lookup("#lblEstadoV03");
+            this.lblTurnoV01 = (Label) raiz.lookup("#lblTurnoV01");
             this.lblTurnoV02 = (Label) raiz.lookup("#lblTurnoV02");
+            this.lblTurnoV03 = (Label) raiz.lookup("#lblTurnoV03");
             this.btnRegistrarTurno = (Button) raiz.lookup("#btnRegistrarTurno");
-            this.btnAsignarV01 = (Button) raiz.lookup("#btnAsignarV01");
-            this.btnAsignarV02 = (Button) raiz.lookup("#btnAsignarV02");
-            this.btnAsignarV03 = (Button) raiz.lookup("#btnAsignarV03");
             this.btnFinalizarV01 = (Button) raiz.lookup("#btnFinalizarV01");
             this.btnFinalizarV02 = (Button) raiz.lookup("#btnFinalizarV02");
             this.btnFinalizarV03 = (Button) raiz.lookup("#btnFinalizarV03");

@@ -112,10 +112,11 @@ class RepositorioTurnosCsvTest {
         RepositorioTurnosCsv repositorio = new RepositorioTurnosCsv(tempDir);
         GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
 
-        Turno t1 = gestor.registrarTurno();
-        Turno t2 = gestor.registrarTurno();
-        gestor.asignarSiguienteTurno(IdVentanilla.V01);
-        gestor.finalizarAtencion(IdVentanilla.V01);
+        Turno t1 = gestor.registrarTurno(); // V01
+        gestor.registrarTurno(); // V02
+        gestor.registrarTurno(); // V03
+        Turno t4 = gestor.registrarTurno(); // En espera
+        gestor.finalizarAtencion(IdVentanilla.V01); // T-001 atendido, T-004 entra a V01
 
         repositorio.guardar(gestor);
 
@@ -123,11 +124,12 @@ class RepositorioTurnosCsvTest {
         RepositorioTurnosCsv trasReinicio = new RepositorioTurnosCsv(tempDir);
         GestorTurnos recuperado = trasReinicio.cargarGestor(RELOJ_FIJO);
 
-        Turno t3 = recuperado.registrarTurno();
-        assertEquals("T-003", t3.id());
-        assertEquals(3L, t3.secuencia());
-        assertEquals(3L, recuperado.ultimaSecuencia());
-        assertEquals(List.of(t2, t3), recuperado.consultarFilaEspera());
+        Turno t5 = recuperado.registrarTurno();
+        assertEquals("T-005", t5.id());
+        assertEquals(5L, t5.secuencia());
+        assertEquals(5L, recuperado.ultimaSecuencia());
+        assertEquals(List.of(t5), recuperado.consultarFilaEspera());
+        assertEquals(t4.id(), recuperado.consultarVentanilla(IdVentanilla.V01).turnoActual().id());
         assertEquals(EstadoTurno.ATENDIDO, recuperado.consultarTurno(t1.id()).orElseThrow().estado());
 
         // También cuando secuencia.csv está por encima de los turnos almacenados
@@ -272,17 +274,18 @@ class RepositorioTurnosCsvTest {
     void interrupcionControladaRevierteCambiosSinEstadosParciales() throws IOException {
         RepositorioTurnosCsv repositorioNormal = new RepositorioTurnosCsv(tempDir);
         GestorTurnos gestorInicial = new GestorTurnos(RELOJ_FIJO);
-        Turno t1 = gestorInicial.registrarTurno();
-        Turno t2 = gestorInicial.registrarTurno();
-        gestorInicial.asignarSiguienteTurno(IdVentanilla.V01);
+        Turno t1 = gestorInicial.registrarTurno(); // V01
+        gestorInicial.registrarTurno(); // V02
+        gestorInicial.registrarTurno(); // V03
+        Turno t4 = gestorInicial.registrarTurno(); // En espera
         repositorioNormal.guardar(gestorInicial);
 
         String turnosPrevios = Files.readString(repositorioNormal.archivoTurnos(), StandardCharsets.UTF_8);
         String secuenciaPrevia = Files.readString(repositorioNormal.archivoSecuencia(), StandardCharsets.UTF_8);
 
         GestorTurnos gestorNuevo = repositorioNormal.cargarGestor(RELOJ_FIJO);
+        gestorNuevo.finalizarAtencion(IdVentanilla.V01);
         gestorNuevo.registrarTurno();
-        gestorNuevo.asignarSiguienteTurno(IdVentanilla.V02);
 
         for (EtapaGuardado etapaFallo : EtapaGuardado.values()) {
             RepositorioTurnosCsv repositorioConFallo = new RepositorioTurnosCsv(tempDir, etapa -> {
@@ -297,10 +300,9 @@ class RepositorioTurnosCsvTest {
             assertSinTemporalesNiRespaldos(tempDir);
 
             GestorTurnos recuperado = repositorioNormal.cargarGestor(RELOJ_FIJO);
-            assertEquals(2L, recuperado.ultimaSecuencia());
+            assertEquals(4L, recuperado.ultimaSecuencia());
             assertEquals(t1.id(), recuperado.consultarVentanilla(IdVentanilla.V01).turnoActual().id());
-            assertTrue(recuperado.consultarVentanilla(IdVentanilla.V02).estaLibre());
-            assertEquals(List.of(t2), recuperado.consultarFilaEspera());
+            assertEquals(List.of(t4), recuperado.consultarFilaEspera());
         }
     }
 
@@ -368,16 +370,15 @@ class RepositorioTurnosCsvTest {
         for (int i = 0; i < 200; i++) {
             gestor.registrarTurno();
         }
-        gestor.asignarSiguienteTurno(IdVentanilla.V01);
         gestor.finalizarAtencion(IdVentanilla.V01);
-        gestor.asignarSiguienteTurno(IdVentanilla.V02);
+        gestor.finalizarAtencion(IdVentanilla.V02);
 
         assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
             repositorio.guardar(gestor);
             GestorTurnos recuperado = repositorio.cargarGestor(RELOJ_FIJO);
             assertEquals(200, recuperado.consultarTurnos().size());
             assertEquals(200L, recuperado.ultimaSecuencia());
-            assertEquals(198, recuperado.consultarFilaEspera().size());
+            assertEquals(195, recuperado.consultarFilaEspera().size());
             assertTrue(recuperado.consultarVentanilla(IdVentanilla.V02).estaOcupada());
         });
     }

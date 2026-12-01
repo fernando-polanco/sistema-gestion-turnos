@@ -1,10 +1,12 @@
 package mx.uady.aplicacion;
 
+import mx.uady.dominio.EstadoTurno;
 import mx.uady.dominio.ExcepcionDominio;
 import mx.uady.dominio.Turno;
 import mx.uady.dominio.Ventanilla;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Catálogo centralizado de mensajes en español para confirmaciones, rechazos y errores
@@ -34,18 +36,27 @@ public final class MensajesAplicacion {
     }
 
     public static String turnoRegistrado(Turno turno) {
-        return "Turno " + turno.id() + " registrado correctamente en la fila de espera (secuencia "
-                + turno.secuencia() + ").";
-    }
-
-    public static String turnoAsignado(Turno turno) {
-        return "Turno " + turno.id() + " asignado a la ventanilla " + turno.ventanillaAsignada()
-                + ". Atención iniciada.";
+        if (turno.estado() == EstadoTurno.EN_ATENCION) {
+            return "Turno " + turno.id() + " registrado y asignado automáticamente a la ventanilla "
+                    + turno.ventanillaAsignada() + " (secuencia " + turno.secuencia() + ").";
+        }
+        return "Turno " + turno.id() + " registrado en la fila de espera (secuencia "
+                + turno.secuencia() + "). Todas las ventanillas están ocupadas.";
     }
 
     public static String atencionFinalizada(Turno turno) {
         return "Atención del turno " + turno.id() + " finalizada en la ventanilla "
                 + turno.ventanillaAsignada() + ". La ventanilla quedó libre.";
+    }
+
+    public static String atencionFinalizada(Turno turnoFinalizado, Optional<Turno> turnoAsignado) {
+        if (turnoAsignado != null && turnoAsignado.isPresent()) {
+            Turno siguiente = turnoAsignado.get();
+            return "Atención del turno " + turnoFinalizado.id() + " finalizada en la ventanilla "
+                    + turnoFinalizado.ventanillaAsignada() + ". Se asignó automáticamente el turno "
+                    + siguiente.id() + " a la ventanilla " + siguiente.ventanillaAsignada() + ".";
+        }
+        return atencionFinalizada(turnoFinalizado);
     }
 
     public static String turnoCancelado(Turno turno) {

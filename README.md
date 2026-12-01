@@ -71,7 +71,7 @@ Ante errores de escritura, la persistencia revierte cambios mediante archivos te
 **Incluido:**
 - Registro de turnos en cola única FIFO (`En espera`) con secuencia creciente e identificador único.
 - Consulta de las tres ventanillas fijas (`V01`, `V02`, `V03`), fila de espera e historial (todos los estados y cerrados `Atendido`/`Cancelado`).
-- Asignación del siguiente turno en espera a una ventanilla libre, finalización de atención y cancelación de turnos pendientes previa confirmación explícita.
+- Asignación automática del siguiente turno FIFO a la ventanilla libre con prioridad `V01 > V02 > V03` (esperando en cola si las tres están ocupadas hasta que se libere una), finalización de atención y cancelación de turnos pendientes previa confirmación explícita.
 - Mensajes claros en español para confirmaciones, rechazos y fallos de persistencia.
 
 **Excluido (conforme al ERS):**

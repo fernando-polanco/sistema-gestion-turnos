@@ -13,7 +13,6 @@
 <?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Priority?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
@@ -32,8 +31,8 @@
 
             <HBox alignment="CENTER_LEFT" spacing="12.0">
                 <VBox spacing="2.0">
-                    <Label text="Sistema de GestiĂłn de Turnos Universitarios (SGT)" styleClass="titulo-principal"/>
-                    <Label text="Cola Ăşnica FIFO Â· Ventanillas fijas V01, V02 y V03" styleClass="subtitulo"/>
+                    <Label text="Sistema de Gestión de Turnos Universitarios (SGT)" styleClass="titulo-principal"/>
+                    <Label text="Asignación automática FIFO a ventanillas fijas V01, V02 y V03 (prioridad V01 &gt; V02 &gt; V03)" styleClass="subtitulo"/>
                 </VBox>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Label fx:id="lblResumenSistema" text="En espera: 0 | En atención: 0 | Registrados: 0" styleClass="resumen-chip"/>
@@ -41,15 +40,15 @@
             </HBox>
 
             <HBox spacing="8.0" alignment="CENTER_LEFT" styleClass="barra-navegacion">
-                <Label text="MĂłdulos:" styleClass="etiqueta-nav"/>
+                <Label text="Modulos:" styleClass="etiqueta-nav"/>
                 <Button fx:id="btnNavVentanillas" text="Ventanillas" onAction="#alIrAVentanillas" styleClass="boton-nav"/>
-                <Button fx:id="btnNavRegistro" text="Registro y cancelaciĂłn" onAction="#alIrARegistro" styleClass="boton-nav"/>
+                <Button fx:id="btnNavRegistro" text="Registro y cancelación" onAction="#alIrARegistro" styleClass="boton-nav"/>
                 <Button fx:id="btnNavFila" text="Fila de espera" onAction="#alIrAFila" styleClass="boton-nav"/>
                 <Button fx:id="btnNavHistorial" text="Historial" onAction="#alIrAHistorial" styleClass="boton-nav"/>
             </HBox>
 
             <HBox fx:id="bannerMensaje" alignment="CENTER_LEFT" spacing="10.0" styleClass="banner-mensaje, banner-info">
-                <Label fx:id="lblTipoMensaje" text="INFORMACIĂ“N" styleClass="badge-mensaje"/>
+                <Label fx:id="lblTipoMensaje" text="INFORMACIÓN" styleClass="badge-mensaje"/>
                 <Label fx:id="lblMensajeOperacion" text="Sistema listo para operar." wrapText="true" HBox.hgrow="ALWAYS"/>
             </HBox>
         </VBox>
@@ -57,14 +56,14 @@
 
     <center>
         <TabPane fx:id="tabPrincipal" tabClosingPolicy="UNAVAILABLE" styleClass="tabs-principales">
-            <Tab fx:id="tabOperacion" text="OperaciĂłn, Ventanillas y Fila">
+            <Tab fx:id="tabOperacion" text="Operación, Ventanillas y Fila">
                 <VBox spacing="14.0" styleClass="contenido-tab">
                     <padding>
                         <Insets top="14.0" right="18.0" bottom="16.0" left="18.0"/>
                     </padding>
 
                     <VBox fx:id="seccionVentanillas" spacing="8.0" styleClass="panel-modulo">
-                        <Label text="Ventanillas de atenciĂłn (V01 â€“ V03)" styleClass="titulo-modulo"/>
+                        <Label text="Ventanillas de atención (V01 – V03)" styleClass="titulo-modulo"/>
                         <HBox spacing="14.0">
                             <VBox fx:id="cardV01" spacing="8.0" HBox.hgrow="ALWAYS" styleClass="tarjeta-ventanilla, ventanilla-libre">
                                 <HBox alignment="CENTER_LEFT" spacing="8.0">
@@ -74,10 +73,8 @@
                                 </HBox>
                                 <Label fx:id="lblTurnoV01" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
                                 <HBox spacing="8.0">
-                                    <Button fx:id="btnAsignarV01" text="Asignar siguiente" onAction="#alAsignarV01"
-                                            maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
                                     <Button fx:id="btnFinalizarV01" text="Finalizar" onAction="#alFinalizarV01"
-                                            styleClass="boton-acento"/>
+                                            maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-acento"/>
                                 </HBox>
                             </VBox>
 
@@ -89,10 +86,8 @@
                                 </HBox>
                                 <Label fx:id="lblTurnoV02" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
                                 <HBox spacing="8.0">
-                                    <Button fx:id="btnAsignarV02" text="Asignar siguiente" onAction="#alAsignarV02"
-                                            maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
                                     <Button fx:id="btnFinalizarV02" text="Finalizar" onAction="#alFinalizarV02"
-                                            styleClass="boton-acento"/>
+                                            maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-acento"/>
                                 </HBox>
                             </VBox>
 
@@ -104,10 +99,8 @@
                                 </HBox>
                                 <Label fx:id="lblTurnoV03" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
                                 <HBox spacing="8.0">
-                                    <Button fx:id="btnAsignarV03" text="Asignar siguiente" onAction="#alAsignarV03"
-                                            maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
                                     <Button fx:id="btnFinalizarV03" text="Finalizar" onAction="#alFinalizarV03"
-                                            styleClass="boton-acento"/>
+                                            maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-acento"/>
                                 </HBox>
                             </VBox>
                         </HBox>
@@ -119,7 +112,7 @@
                             <HBox spacing="10.0" alignment="CENTER_LEFT">
                                 <Button fx:id="btnRegistrarTurno" text="Registrar turno" onAction="#alRegistrarTurno"
                                         styleClass="boton-primario"/>
-                                <Label fx:id="lblUltimoRegistro" text="Ăšltimo turno registrado: â€”" styleClass="texto-secundario"/>
+                                <Label fx:id="lblUltimoRegistro" text="Último turno registrado: —" styleClass="texto-secundario"/>
                             </HBox>
                         </VBox>
 

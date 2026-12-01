@@ -1,20 +1,34 @@
 package mx.uady.dominio;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
- * Identificadores fijos de las tres ventanillas lógicas de atención (RN-03).
+ * Identificadores fijos de las tres ventanillas lógicas de atención (RN-03)
+ * con prioridad de asignación automática {@code V01 > V02 > V03}.
  */
 public enum IdVentanilla {
 
-    /** Ventanilla lógica 01. */
+    /** Ventanilla lógica 01 (máxima prioridad de asignación). */
     V01,
 
-    /** Ventanilla lógica 02. */
+    /** Ventanilla lógica 02 (segunda prioridad de asignación). */
     V02,
 
-    /** Ventanilla lógica 03. */
+    /** Ventanilla lógica 03 (tercera prioridad de asignación). */
     V03;
+
+    private static final List<IdVentanilla> ORDEN_PRIORIDAD = List.of(V01, V02, V03);
+
+    /**
+     * Devuelve los identificadores de ventanilla en el orden estricto de prioridad
+     * de asignación automática ({@code V01}, luego {@code V02} y por último {@code V03}).
+     *
+     * @return lista inmutable con las ventanillas ordenadas por prioridad.
+     */
+    public static List<IdVentanilla> ordenPrioridad() {
+        return ORDEN_PRIORIDAD;
+    }
 
     /**
      * Convierte una cadena de texto en un {@link IdVentanilla} válido.

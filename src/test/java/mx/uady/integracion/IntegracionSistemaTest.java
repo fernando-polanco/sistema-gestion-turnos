@@ -37,61 +37,53 @@ class IntegracionSistemaTest {
     Path tempDir;
 
     @Test
-    @DisplayName("CV-01 a CV-06: Flujo operativo completo con asignación, límites, finalización y cancelación")
+    @DisplayName("CV-01 a CV-06: Flujo operativo automático con prioridad V01 > V02 > V03, saturación, finalización y cancelación")
     void verificaEscenariosOperativosCv01ACv06() {
         RepositorioTurnosCsv repo = new RepositorioTurnosCsv(tempDir);
         TurnoService servicio = TurnoService.iniciar(repo, RELOJ_FIJO).obtenerValor().orElseThrow();
 
-        // CV-01: Registrar T1, T2, T3 y asignar desde V02 y V01
+        // CV-01: Registrar T1, T2, T3 se asignan automáticamente en prioridad V01 -> V02 -> V03
         Turno t1 = servicio.registrarTurno().obtenerValor().orElseThrow();
         Turno t2 = servicio.registrarTurno().obtenerValor().orElseThrow();
         Turno t3 = servicio.registrarTurno().obtenerValor().orElseThrow();
 
-        Turno asignadoV02 = servicio.asignarSiguienteTurno(IdVentanilla.V02).obtenerValor().orElseThrow();
-        Turno asignadoV01 = servicio.asignarSiguienteTurno(IdVentanilla.V01).obtenerValor().orElseThrow();
+        assertEquals(IdVentanilla.V01, t1.ventanillaAsignada());
+        assertEquals(IdVentanilla.V02, t2.ventanillaAsignada());
+        assertEquals(IdVentanilla.V03, t3.ventanillaAsignada());
+        assertTrue(servicio.consultarFilaEspera().obtenerValor().orElseThrow().isEmpty());
 
-        assertEquals(t1.id(), asignadoV02.id());
-        assertEquals(t2.id(), asignadoV01.id());
-        assertEquals(List.of(t3), servicio.consultarFilaEspera().obtenerValor().orElseThrow());
-
-        // CV-02: Con V02 ocupada, rechazar asignación sobre V02 sin alterar turno ni fila
-        ResultadoOperacion<Turno> cv02 = servicio.asignarSiguienteTurno(IdVentanilla.V02);
-        assertTrue(cv02.esRechazado());
-        assertEquals(t1.id(), servicio.consultarVentanilla(IdVentanilla.V02)
-                .obtenerValor().orElseThrow().turnoActual().id());
-        assertEquals(List.of(t3), servicio.consultarFilaEspera().obtenerValor().orElseThrow());
-
-        // CV-03: Con las tres ventanillas ocupadas y pendientes en fila, no se habilita cuarta atención
+        // CV-03: Con las tres ventanillas ocupadas, los nuevos turnos esperan en la fila FIFO
         Turno t4 = servicio.registrarTurno().obtenerValor().orElseThrow();
         Turno t5 = servicio.registrarTurno().obtenerValor().orElseThrow();
-        servicio.asignarSiguienteTurno(IdVentanilla.V03); // ocupa V03 con T3
 
         List<Ventanilla> tresOcupadas = servicio.consultarVentanillas().obtenerValor().orElseThrow();
         assertEquals(3, tresOcupadas.size());
         assertTrue(tresOcupadas.stream().allMatch(Ventanilla::estaOcupada));
-        assertTrue(servicio.asignarSiguienteTurno(IdVentanilla.V01).esRechazado());
-        assertTrue(servicio.asignarSiguienteTurno(IdVentanilla.V02).esRechazado());
-        assertTrue(servicio.asignarSiguienteTurno(IdVentanilla.V03).esRechazado());
-        assertTrue(servicio.asignarSiguienteTurno("V04").esRechazado());
         assertEquals(List.of(t4, t5), servicio.consultarFilaEspera().obtenerValor().orElseThrow());
 
         // CV-06: Intentar cancelar turno En atención es rechazado y conserva ventanilla ocupada
-        ResultadoOperacion<Turno> cv06 = servicio.cancelarTurno(t1.id());
+        ResultadoOperacion<Turno> cv06 = servicio.cancelarTurno(t2.id());
         assertTrue(cv06.esRechazado());
         assertTrue(servicio.consultarVentanilla(IdVentanilla.V02).obtenerValor().orElseThrow().estaOcupada());
 
-        // CV-04: Finalizar turno en V02 la libera y permite asignar el siguiente pendiente (T4)
-        Turno finalizadoV02 = servicio.finalizarAtencion(IdVentanilla.V02).obtenerValor().orElseThrow();
-        assertEquals(EstadoTurno.ATENDIDO, finalizadoV02.estado());
-        assertTrue(servicio.consultarVentanilla(IdVentanilla.V02).obtenerValor().orElseThrow().estaLibre());
-
-        // CV-05: Cancelar T4 en espera, comprobar que la siguiente asignación omite T4 y toma T5
+        // CV-05: Cancelar T4 en espera lo excluye de la fila FIFO
         Turno canceladoT4 = servicio.cancelarTurno(t4.id()).obtenerValor().orElseThrow();
         assertEquals(EstadoTurno.CANCELADO, canceladoT4.estado());
+        assertEquals(List.of(t5), servicio.consultarFilaEspera().obtenerValor().orElseThrow());
 
-        Turno siguienteEnV02 = servicio.asignarSiguienteTurno(IdVentanilla.V02).obtenerValor().orElseThrow();
-        assertEquals(t5.id(), siguienteEnV02.id());
+        // CV-04: Finalizar turno en V02 la libera y asigna automáticamente el siguiente pendiente (T5) a V02
+        Turno finalizadoV02 = servicio.finalizarAtencion(IdVentanilla.V02).obtenerValor().orElseThrow();
+        assertEquals(EstadoTurno.ATENDIDO, finalizadoV02.estado());
+        assertEquals(t5.id(), servicio.consultarVentanilla(IdVentanilla.V02)
+                .obtenerValor().orElseThrow().turnoActual().id());
         assertTrue(servicio.consultarFilaEspera().obtenerValor().orElseThrow().isEmpty());
+
+        // Liberar V03 y V01 -> quedan libres V01 y V03; al registrar T6 debe asignarse a V01 por prioridad
+        servicio.finalizarAtencion(IdVentanilla.V03);
+        servicio.finalizarAtencion(IdVentanilla.V01);
+        Turno t6 = servicio.registrarTurno().obtenerValor().orElseThrow();
+        assertEquals(IdVentanilla.V01, t6.ventanillaAsignada());
+        assertTrue(servicio.consultarVentanilla(IdVentanilla.V03).obtenerValor().orElseThrow().estaLibre());
     }
 
     @Test
@@ -100,42 +92,41 @@ class IntegracionSistemaTest {
         RepositorioTurnosCsv repoInicial = new RepositorioTurnosCsv(tempDir);
         TurnoService servicio1 = TurnoService.iniciar(repoInicial, RELOJ_FIJO).obtenerValor().orElseThrow();
 
-        Turno t1 = servicio1.registrarTurno().obtenerValor().orElseThrow();
-        Turno t2 = servicio1.registrarTurno().obtenerValor().orElseThrow();
-        Turno t3 = servicio1.registrarTurno().obtenerValor().orElseThrow();
-        Turno t4 = servicio1.registrarTurno().obtenerValor().orElseThrow();
+        Turno t1 = servicio1.registrarTurno().obtenerValor().orElseThrow(); // V01
+        Turno t2 = servicio1.registrarTurno().obtenerValor().orElseThrow(); // V02
+        Turno t3 = servicio1.registrarTurno().obtenerValor().orElseThrow(); // V03
+        Turno t4 = servicio1.registrarTurno().obtenerValor().orElseThrow(); // En espera
+        Turno t5 = servicio1.registrarTurno().obtenerValor().orElseThrow(); // En espera
 
-        servicio1.asignarSiguienteTurno(IdVentanilla.V01); // T1 en V01
-        servicio1.finalizarAtencion(IdVentanilla.V01);     // T1 Atendido
-        servicio1.asignarSiguienteTurno(IdVentanilla.V02); // T2 en V02 (queda En atención)
-        servicio1.cancelarTurno(t3.id());                  // T3 Cancelado; T4 queda En espera
+        servicio1.finalizarAtencion(IdVentanilla.V01); // T1 Atendido, T4 pasa automáticamente a V01
+        servicio1.cancelarTurno(t5.id());              // T5 Cancelado
 
         // Simular cierre normal y reinicio con nueva instancia de repositorio y servicio
         RepositorioTurnosCsv repoReinicio = new RepositorioTurnosCsv(tempDir);
         TurnoService servicio2 = TurnoService.iniciar(repoReinicio, RELOJ_FIJO).obtenerValor().orElseThrow();
 
         EstadoSistema recuperado = servicio2.consultarEstadoSistema().obtenerValor().orElseThrow();
-        assertEquals(4L, recuperado.ultimaSecuencia());
-        assertEquals(List.of(t4), recuperado.filaEspera());
-        assertTrue(recuperado.ventanillas().get(0).estaLibre());
-        assertTrue(recuperado.ventanillas().get(1).estaOcupada());
+        assertEquals(5L, recuperado.ultimaSecuencia());
+        assertTrue(recuperado.filaEspera().isEmpty());
+        assertEquals(t4.id(), recuperado.ventanillas().get(0).turnoActual().id());
         assertEquals(t2.id(), recuperado.ventanillas().get(1).turnoActual().id());
-        assertTrue(recuperado.ventanillas().get(2).estaLibre());
+        assertEquals(t3.id(), recuperado.ventanillas().get(2).turnoActual().id());
 
-        // CV-08: Nuevo registro tras reinicio no reutiliza ningún ID ni secuencia
-        Turno t5 = servicio2.registrarTurno().obtenerValor().orElseThrow();
-        assertEquals("T-005", t5.id());
-        assertEquals(5L, t5.secuencia());
-        assertEquals(List.of(t4, t5), servicio2.consultarFilaEspera().obtenerValor().orElseThrow());
+        // CV-08: Nuevo registro tras reinicio no reutiliza ningún ID ni secuencia y espera al estar ocupadas
+        Turno t6 = servicio2.registrarTurno().obtenerValor().orElseThrow();
+        assertEquals("T-006", t6.id());
+        assertEquals(6L, t6.secuencia());
+        assertEquals(EstadoTurno.EN_ESPERA, t6.estado());
+        assertEquals(List.of(t6), servicio2.consultarFilaEspera().obtenerValor().orElseThrow());
 
         // CV-10 y RF-10: Atendido y Cancelado consultables en historial, y todos los estados visibles
         List<Turno> terminales = servicio2.consultarHistorialTerminales().obtenerValor().orElseThrow();
-        assertEquals(List.of(t1.id(), t3.id()), terminales.stream().map(Turno::id).toList());
+        assertEquals(List.of(t1.id(), t5.id()), terminales.stream().map(Turno::id).toList());
         assertEquals(EstadoTurno.ATENDIDO, terminales.get(0).estado());
         assertEquals(EstadoTurno.CANCELADO, terminales.get(1).estado());
 
         List<Turno> historialCompleto = servicio2.consultarHistorial().obtenerValor().orElseThrow();
-        assertEquals(5, historialCompleto.size());
+        assertEquals(6, historialCompleto.size());
     }
 
     @Test
@@ -143,9 +134,10 @@ class IntegracionSistemaTest {
     void verificaInterrupcionControladaCv09() throws IOException {
         RepositorioTurnosCsv repoSano = new RepositorioTurnosCsv(tempDir);
         TurnoService servicioSano = TurnoService.iniciar(repoSano, RELOJ_FIJO).obtenerValor().orElseThrow();
-        Turno t1 = servicioSano.registrarTurno().obtenerValor().orElseThrow();
-        Turno t2 = servicioSano.registrarTurno().obtenerValor().orElseThrow();
-        servicioSano.asignarSiguienteTurno(IdVentanilla.V01);
+        Turno t1 = servicioSano.registrarTurno().obtenerValor().orElseThrow(); // V01
+        servicioSano.registrarTurno(); // V02
+        servicioSano.registrarTurno(); // V03
+        Turno t4 = servicioSano.registrarTurno().obtenerValor().orElseThrow(); // En espera
 
         String turnosAntes = Files.readString(repoSano.archivoTurnos(), StandardCharsets.UTF_8);
         String secuenciaAntes = Files.readString(repoSano.archivoSecuencia(), StandardCharsets.UTF_8);
@@ -158,13 +150,14 @@ class IntegracionSistemaTest {
         TurnoService servicioConFallo = TurnoService.iniciar(repoConFallo, RELOJ_FIJO)
                 .obtenerValor().orElseThrow();
 
-        ResultadoOperacion<Turno> resultado = servicioConFallo.asignarSiguienteTurno(IdVentanilla.V02);
+        ResultadoOperacion<Turno> resultado = servicioConFallo.finalizarAtencion(IdVentanilla.V01);
         assertTrue(resultado.esFalloPersistencia());
         assertFalse(resultado.esConfirmado());
 
-        // Estado en memoria y en disco deben conservarse intactos sin relaciones parciales
-        assertTrue(servicioConFallo.consultarVentanilla(IdVentanilla.V02).obtenerValor().orElseThrow().estaLibre());
-        assertEquals(List.of(t2), servicioConFallo.consultarFilaEspera().obtenerValor().orElseThrow());
+        // Estado en memoria y en disco deben conservarse intactos sin cambios parciales
+        assertEquals(t1.id(), servicioConFallo.consultarVentanilla(IdVentanilla.V01)
+                .obtenerValor().orElseThrow().turnoActual().id());
+        assertEquals(List.of(t4), servicioConFallo.consultarFilaEspera().obtenerValor().orElseThrow());
         assertEquals(turnosAntes, Files.readString(repoSano.archivoTurnos(), StandardCharsets.UTF_8));
         assertEquals(secuenciaAntes, Files.readString(repoSano.archivoSecuencia(), StandardCharsets.UTF_8));
 
@@ -173,8 +166,7 @@ class IntegracionSistemaTest {
                 .obtenerValor().orElseThrow();
         assertEquals(t1.id(), trasReinicio.consultarVentanilla(IdVentanilla.V01)
                 .obtenerValor().orElseThrow().turnoActual().id());
-        assertTrue(trasReinicio.consultarVentanilla(IdVentanilla.V02).obtenerValor().orElseThrow().estaLibre());
-        assertEquals(List.of(t2), trasReinicio.consultarFilaEspera().obtenerValor().orElseThrow());
+        assertEquals(List.of(t4), trasReinicio.consultarFilaEspera().obtenerValor().orElseThrow());
     }
 
     @Test

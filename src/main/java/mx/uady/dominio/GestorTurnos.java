@@ -2,6 +2,7 @@ package mx.uady.dominio;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -11,9 +12,10 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Motor del dominio que gestiona el registro de turnos, la cola única FIFO
- * la cancelación de turnos en espera, la consulta histórica y la atención en las
- * tres ventanillas fijas (V01–V03).
+ * Motor del dominio que gestiona el registro de turnos, la cola única FIFO,
+ * la asignación automática a las tres ventanillas fijas (V01–V03) con prioridad
+ * {@code V01 > V02 > V03}, la cancelación de turnos en espera, la consulta histórica
+ * y la finalización de atención.
  *
  * <p>Garantiza todas las invariantes de negocio: orden FIFO por secuencia monotónica,
  * unicidad de identificadores y secuencias, máximo un turno en atención por ventanilla,
@@ -60,6 +62,16 @@ public final class GestorTurnos {
         this.ventanillas = ventanillas;
         this.ultimaSecuencia = ultimaSecuencia;
         this.reloj = reloj;
+    }
+
+    /**
+     * Resultado de finalizar una atención, incluyendo el turno atendido y el posible
+     * turno que pasó automáticamente de la fila FIFO a atención.
+     *
+     * @param turnoFinalizado turno que pasó a estado {@link EstadoTurno#ATENDIDO}.
+     * @param turnoAsignado   turno asignado automáticamente si había fila en espera.
+     */
+    public record ResultadoFinalizacion(Turno turnoFinalizado, Optional<Turno> turnoAsignado) {
     }
 
     /**
@@ -149,10 +161,13 @@ public final class GestorTurnos {
     }
 
     /**
-     * Registra un nuevo turno con identificador único, secuencia creciente, fecha/hora actual
-     * y estado inicial {@link EstadoTurno#EN_ESPERA} (RF-02, RN-01, RN-02).
+     * Registra un nuevo turno con identificador único, secuencia creciente y fecha/hora actual.
+     * Si existe alguna ventanilla libre, asigna automáticamente el siguiente turno FIFO
+     * respetando la prioridad {@code V01 > V02 > V03}; si las tres ventanillas están ocupadas,
+     * el turno permanece en {@link EstadoTurno#EN_ESPERA} al final de la fila (RF-02, RN-01, RN-02).
      *
-     * @return turno recién creado e incorporado al final de la cola.
+     * @return estado actualizado del turno recién registrado ({@link EstadoTurno#EN_ATENCION}
+     *         si fue asignado automáticamente o {@link EstadoTurno#EN_ESPERA} si quedó en fila).
      */
     public Turno registrarTurno() {
         long nuevaSecuencia = ultimaSecuencia + 1;
@@ -165,7 +180,9 @@ public final class GestorTurnos {
         Turno nuevoTurno = Turno.registrar(nuevoId, nuevaSecuencia, LocalDateTime.now(reloj));
         ultimaSecuencia = nuevaSecuencia;
         turnosPorId.put(nuevoTurno.id(), nuevoTurno);
-        return nuevoTurno;
+
+        asignarAutomaticamenteDisponibles();
+        return turnosPorId.get(nuevoTurno.id());
     }
 
     private static String formatearId(long secuencia) {
@@ -226,41 +243,10 @@ public final class GestorTurnos {
     }
 
     /**
-     * Asigna el siguiente turno en espera (menor secuencia) a una ventanilla libre
-     * e inicia inmediatamente su atención (RF-04, RF-05, RN-04, RN-05, RN-06, RN-10).
-     *
-     * <p>Si la operación es rechazada, el estado de los turnos, la fila y las ventanillas
-     * permanece completamente inalterado.</p>
-     *
-     * @param idVentanilla ventanilla libre desde la que se solicita la asignación.
-     * @return turno actualizado en estado {@link EstadoTurno#EN_ATENCION}.
-     * @throws ExcepcionDominio si la ventanilla es nula, está ocupada o no hay turnos en espera.
-     */
-    public Turno asignarSiguienteTurno(IdVentanilla idVentanilla) {
-        Ventanilla ventanilla = consultarVentanilla(idVentanilla);
-        if (ventanilla.estaOcupada()) {
-            throw new ExcepcionDominio(
-                    "La ventanilla " + idVentanilla + " ya está ocupada atendiendo el turno "
-                            + ventanilla.turnoActual().id() + ".");
-        }
-
-        Turno siguiente = obtenerSiguienteEnEspera().orElseThrow(() ->
-                new ExcepcionDominio("No hay turnos en espera disponibles para asignar."));
-
-        if (estaAsignadoEnAlgunaVentanilla(siguiente.id())) {
-            throw new ExcepcionDominio(
-                    "El turno " + siguiente.id() + " ya se encuentra asignado a otra ventanilla.");
-        }
-
-        Turno enAtencion = siguiente.iniciarAtencion(idVentanilla);
-        turnosPorId.put(enAtencion.id(), enAtencion);
-        ventanillas.put(idVentanilla, Ventanilla.ocupada(idVentanilla, enAtencion));
-        return enAtencion;
-    }
-
-    /**
      * Finaliza la atención del turno actualmente asignado a la ventanilla indicada,
-     * cambiándolo a {@link EstadoTurno#ATENDIDO} y liberando la ventanilla (RF-06, RF-07, RN-08).
+     * cambiándolo a {@link EstadoTurno#ATENDIDO} y liberando la ventanilla. Si hay turnos
+     * en espera en la fila FIFO, asigna automáticamente el siguiente disponible respetando
+     * la prioridad {@code V01 > V02 > V03} (RF-06, RF-07, RN-08).
      *
      * <p>Si la operación es rechazada, no se modifica ningún turno ni ventanilla.</p>
      *
@@ -269,6 +255,18 @@ public final class GestorTurnos {
      * @throws ExcepcionDominio si la ventanilla es nula, está libre o presenta inconsistencia.
      */
     public Turno finalizarAtencion(IdVentanilla idVentanilla) {
+        return finalizarAtencionYAsignar(idVentanilla).turnoFinalizado();
+    }
+
+    /**
+     * Finaliza la atención del turno activo en la ventanilla indicada e intenta asignar
+     * automáticamente el siguiente turno FIFO disponible, devolviendo ambos resultados.
+     *
+     * @param idVentanilla ventanilla cuya atención se desea finalizar.
+     * @return resultado con el turno atendido y el turno asignado automáticamente si aplica.
+     * @throws ExcepcionDominio si la ventanilla es nula, está libre o presenta inconsistencia.
+     */
+    public ResultadoFinalizacion finalizarAtencionYAsignar(IdVentanilla idVentanilla) {
         Ventanilla ventanilla = consultarVentanilla(idVentanilla);
         if (ventanilla.estaLibre()) {
             throw new ExcepcionDominio(
@@ -289,7 +287,12 @@ public final class GestorTurnos {
         Turno atendido = turnoRegistrado.finalizarAtencion();
         turnosPorId.put(atendido.id(), atendido);
         ventanillas.put(idVentanilla, Ventanilla.libre(idVentanilla));
-        return atendido;
+
+        List<Turno> asignados = asignarAutomaticamenteDisponibles();
+        Optional<Turno> siguienteAsignado = asignados.isEmpty()
+                ? Optional.empty()
+                : Optional.of(asignados.getFirst());
+        return new ResultadoFinalizacion(atendido, siguienteAsignado);
     }
 
     /**
@@ -370,6 +373,36 @@ public final class GestorTurnos {
      */
     public long ultimaSecuencia() {
         return ultimaSecuencia;
+    }
+
+    /**
+     * Recorre las ventanillas libres en orden estricto de prioridad ({@code V01 > V02 > V03})
+     * y asigna el siguiente turno FIFO en espera mientras haya disponibilidad.
+     */
+    private List<Turno> asignarAutomaticamenteDisponibles() {
+        List<Turno> asignados = new ArrayList<>();
+        for (IdVentanilla idVentanilla : IdVentanilla.ordenPrioridad()) {
+            Ventanilla ventanilla = ventanillas.get(idVentanilla);
+            if (ventanilla.estaLibre()) {
+                Optional<Turno> siguiente = obtenerSiguienteEnEspera();
+                if (siguiente.isEmpty()) {
+                    break;
+                }
+                asignados.add(asignarTurnoAVentanilla(siguiente.get(), idVentanilla));
+            }
+        }
+        return List.copyOf(asignados);
+    }
+
+    private Turno asignarTurnoAVentanilla(Turno siguiente, IdVentanilla idVentanilla) {
+        if (estaAsignadoEnAlgunaVentanilla(siguiente.id())) {
+            throw new ExcepcionDominio(
+                    "El turno " + siguiente.id() + " ya se encuentra asignado a otra ventanilla.");
+        }
+        Turno enAtencion = siguiente.iniciarAtencion(idVentanilla);
+        turnosPorId.put(enAtencion.id(), enAtencion);
+        ventanillas.put(idVentanilla, Ventanilla.ocupada(idVentanilla, enAtencion));
+        return enAtencion;
     }
 
     private static String validarIdEntrada(String idTurno) {

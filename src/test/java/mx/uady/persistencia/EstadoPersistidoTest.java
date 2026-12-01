@@ -33,22 +33,23 @@ class EstadoPersistidoTest {
         assertEquals(0L, vacio.ultimaSecuencia());
 
         GestorTurnos gestor = new GestorTurnos(RELOJ_FIJO);
-        Turno t1 = gestor.registrarTurno();
-        Turno t2 = gestor.registrarTurno();
-        gestor.asignarSiguienteTurno(IdVentanilla.V01);
+        Turno t1 = gestor.registrarTurno(); // V01
+        gestor.registrarTurno(); // V02
+        gestor.registrarTurno(); // V03
+        Turno t4 = gestor.registrarTurno(); // En espera
 
         EstadoPersistido captura = EstadoPersistido.desde(gestor);
-        assertEquals(2, captura.turnos().size());
-        assertEquals(2L, captura.ultimaSecuencia());
+        assertEquals(4, captura.turnos().size());
+        assertEquals(4L, captura.ultimaSecuencia());
 
-        assertThrows(UnsupportedOperationException.class, () -> captura.turnos().add(t2));
+        assertThrows(UnsupportedOperationException.class, () -> captura.turnos().add(t4));
 
         GestorTurnos reconstruido = captura.aGestorTurnos(RELOJ_FIJO);
         assertEquals(t1.id(), reconstruido.consultarVentanilla(IdVentanilla.V01).turnoActual().id());
         assertEquals(EstadoTurno.EN_ATENCION,
                 reconstruido.consultarVentanilla(IdVentanilla.V01).turnoActual().estado());
-        assertEquals(List.of(t2), reconstruido.consultarFilaEspera());
-        assertEquals(2L, reconstruido.ultimaSecuencia());
+        assertEquals(List.of(t4), reconstruido.consultarFilaEspera());
+        assertEquals(4L, reconstruido.ultimaSecuencia());
     }
 
     @Test

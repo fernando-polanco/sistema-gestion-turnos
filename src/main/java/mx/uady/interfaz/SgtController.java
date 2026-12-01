@@ -36,7 +36,8 @@ import java.util.function.Consumer;
  * Controlador JavaFX delgado que conecta la vista FXML con {@link TurnoService}
  * (SCRUM-10, SCRUM-30, SCRUM-38 a SCRUM-45).
  *
- * <p>Toda regla de negocio y persistencia se delega a la capa de aplicación; este
+ * <p>Toda regla de negocio (incluyendo la asignación automática FIFO con prioridad
+ * {@code V01 > V02 > V03}) y persistencia se delega a la capa de aplicación; este
  * controlador únicamente gestiona interacción visual, confirmación explícita de
  * cancelación, mensajes en español y sincronización de tablas y tarjetas.</p>
  */
@@ -73,7 +74,7 @@ public class SgtController {
     @FXML
     private Label lblTurnoV01;
     @FXML
-    private Button btnAsignarV01;
+    private Button btnFinalizarV01;
 
     @FXML
     private VBox cardV02;
@@ -126,6 +127,7 @@ public class SgtController {
     private TableColumn<Turno, String> colHistVentanilla;
 
     private EstadoSistema ultimoEstado;
+
     /**
      * Crea el controlador usando diálogos modales JavaFX para confirmación y errores críticos.
      *
@@ -181,10 +183,11 @@ public class SgtController {
         sincronizarVistas();
         mostrarMensajeBanner(TipoBanner.INFO, "INICIO", mensajeInicial);
     }
+
     @FXML
     public void alIrAVentanillas() {
         tabPrincipal.getSelectionModel().select(tabOperacion);
-        btnAsignarV01.requestFocus();
+        btnFinalizarV01.requestFocus();
     }
 
     @FXML
@@ -226,21 +229,6 @@ public class SgtController {
         procesarResultadoOperacion(resultado, turno ->
                 lblUltimoRegistro.setText("Último turno registrado: " + turno.id()
                         + " (" + turno.estado().etiqueta() + ")"));
-    }
-
-    @FXML
-    public void alAsignarV01() {
-        asignarSiguiente(IdVentanilla.V01);
-    }
-
-    @FXML
-    public void alAsignarV02() {
-        asignarSiguiente(IdVentanilla.V02);
-    }
-
-    @FXML
-    public void alAsignarV03() {
-        asignarSiguiente(IdVentanilla.V03);
     }
 
     @FXML
@@ -290,12 +278,6 @@ public class SgtController {
         }
     }
 
-    private void asignarSiguiente(IdVentanilla ventanilla) {
-        ResultadoOperacion<Turno> resultado = servicio.asignarSiguienteTurno(ventanilla);
-        procesarResultadoOperacion(resultado, turno -> {
-        });
-    }
-
     private void finalizarAtencion(IdVentanilla ventanilla) {
         ResultadoOperacion<Turno> resultado = servicio.finalizarAtencion(ventanilla);
         procesarResultadoOperacion(resultado, turno -> {
@@ -327,6 +309,7 @@ public class SgtController {
             aplicarEstadoEnVistas(estado);
         }
     }
+
     private void aplicarEstadoEnVistas(EstadoSistema estado) {
         this.ultimoEstado = estado;
 
