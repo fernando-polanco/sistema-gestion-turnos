@@ -36,6 +36,8 @@
                     <Label text="Cola Ăşnica FIFO Â· Ventanillas fijas V01, V02 y V03" styleClass="subtitulo"/>
                 </VBox>
                 <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="lblResumenSistema" text="En espera: 0 | En atención: 0 | Registrados: 0" styleClass="resumen-chip"/>
+                <Button fx:id="btnActualizar" text="Actualizar" onAction="#alActualizar" styleClass="boton-secundario"/>
             </HBox>
 
             <HBox spacing="8.0" alignment="CENTER_LEFT" styleClass="barra-navegacion">

@@ -206,6 +206,21 @@ public class SgtController {
     }
 
     @FXML
+    public void alActualizar() {
+        ResultadoOperacion<EstadoSistema> resultado = servicio.consultarEstadoSistema();
+        switch (resultado) {
+            case Confirmed<EstadoSistema> c -> {
+                aplicarEstadoEnVistas(c.valor());
+                mostrarMensajeBanner(TipoBanner.INFO, "ACTUALIZADO", c.mensaje());
+            }
+            case Rejected<EstadoSistema> r ->
+                    mostrarMensajeBanner(TipoBanner.RECHAZO, "RECHAZADO", r.mensaje());
+            case PersistenceFailed<EstadoSistema> p ->
+                    manejarFalloPersistencia(p.mensaje());
+        }
+    }
+
+    @FXML
     public void alRegistrarTurno() {
         ResultadoOperacion<Turno> resultado = servicio.registrarTurno();
         procesarResultadoOperacion(resultado, turno ->
@@ -324,6 +339,12 @@ public class SgtController {
 
         actualizarTablaHistorial(estado);
 
+        long ocupadas = estado.ventanillas().stream().filter(Ventanilla::estaOcupada).count();
+        lblResumenSistema.setText(
+                "En espera: " + fila.size()
+                        + " | En atención: " + ocupadas
+                        + " | Registrados: " + estado.historialCompleto().size()
+        );
     }
 
     private void actualizarTablaHistorial(EstadoSistema estado) {
