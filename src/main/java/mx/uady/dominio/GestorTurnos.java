@@ -292,6 +292,37 @@ public final class GestorTurnos {
     }
 
     /**
+     * Cancela un turno únicamente si existe y su estado actual es EN_ESPERA.
+     *
+     * <p>El turno pasa a CANCELADO, se excluye de la fila de espera y
+     * permanece en el historial. Si la operación es rechazada, no se altera el estado.</p>
+     *
+     * @param idTurno identificador del turno a cancelar.
+     * @return turno actualizado en estado CANCELADO.
+     * @throws ExcepcionDominio si el identificador es inválido, no existe o no está en espera.
+     */
+    public Turno cancelarTurno(String idTurno) {
+        String idNormalizado = validarIdEntrada(idTurno);
+        Turno turno = turnosPorId.get(idNormalizado);
+
+        if (turno == null) {
+            throw new ExcepcionDominio(
+                    "No existe ningún turno registrado con el identificador '" + idNormalizado + "'.");
+        }
+
+        if (estaAsignadoEnAlgunaVentanilla(turno.id())) {
+            throw new ExcepcionDominio(
+                    "El turno " + turno.id() + " está en atención en la ventanilla "
+                            + turno.ventanillaAsignada() + " y no puede cancelarse.");
+        }
+
+        Turno cancelado = turno.cancelar();
+        turnosPorId.put(cancelado.id(), cancelado);
+
+        return cancelado;
+    }
+
+    /**
      * Busca un turno por su identificador.
      *
      * @param idTurno identificador del turno.
@@ -299,10 +330,8 @@ public final class GestorTurnos {
      * @throws ExcepcionDominio si el identificador es nulo o vacío.
      */
     public Optional<Turno> consultarTurno(String idTurno) {
-        if (idTurno == null || idTurno.isBlank()) {
-            throw new ExcepcionDominio("El identificador del turno no puede estar vacío.");
-        }
-        return Optional.ofNullable(turnosPorId.get(idTurno.strip()));
+        String idNormalizado = validarIdEntrada(idTurno);
+        return Optional.ofNullable(turnosPorId.get(idNormalizado));
     }
 
     /**
@@ -317,12 +346,45 @@ public final class GestorTurnos {
     }
 
     /**
+     * Devuelve los turnos que han alcanzado un estado terminal:
+     * ATENDIDO o CANCELADO.
+     *
+     * <p>Los resultados se ordenan por secuencia de llegada.</p>
+     *
+     * @return lista inmutable de turnos atendidos o cancelados.
+     */
+    public List<Turno> consultarHistorialTerminales() {
+        return turnosPorId.values().stream()
+                .filter(turno ->
+                        turno.estado() == EstadoTurno.ATENDIDO
+                                || turno.estado() == EstadoTurno.CANCELADO)
+                .sorted(POR_SECUENCIA)
+                .toList();
+    }
+
+    /**
      * Devuelve el último número secuencial utilizado por el motor.
      *
      * @return última secuencia generada ({@code 0} si aún no se registran turnos).
      */
     public long ultimaSecuencia() {
         return ultimaSecuencia;
+    }
+
+    private static String validarIdEntrada(String idTurno) {
+        if (idTurno == null || idTurno.isBlank()) {
+            throw new ExcepcionDominio(
+                    "El identificador del turno no puede estar vacío.");
+        }
+
+        for (int i = 0; i < idTurno.length(); i++) {
+            if (Character.isISOControl(idTurno.charAt(i))) {
+                throw new ExcepcionDominio(
+                        "El identificador del turno contiene caracteres de control no permitidos.");
+            }
+        }
+
+        return idTurno.strip();
     }
 
     private boolean estaAsignadoEnAlgunaVentanilla(String idTurno) {
