@@ -80,6 +80,8 @@
                     <HBox spacing="8.0">
                         <Button fx:id="btnAsignarV01" text="Asignar siguiente" onAction="#alAsignarV01"
                                 maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
+                        <Button fx:id="btnFinalizarV01" text="Finalizar" onAction="#alFinalizarV01"
+                                styleClass="boton-acento"/>
                     </HBox>
                 </VBox>
 
@@ -93,6 +95,8 @@
                     <HBox spacing="8.0">
                         <Button fx:id="btnAsignarV02" text="Asignar siguiente" onAction="#alAsignarV02"
                                 maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
+                        <Button fx:id="btnFinalizarV02" text="Finalizar" onAction="#alFinalizarV02"
+                                styleClass="boton-acento"/>
                     </HBox>
                 </VBox>
 
@@ -106,6 +110,8 @@
                     <HBox spacing="8.0">
                         <Button fx:id="btnAsignarV03" text="Asignar siguiente" onAction="#alAsignarV03"
                                 maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="boton-primario"/>
+                        <Button fx:id="btnFinalizarV03" text="Finalizar" onAction="#alFinalizarV03"
+                                styleClass="boton-acento"/>
                     </HBox>
                 </VBox>
            </HBox>
@@ -120,6 +126,17 @@
                         <Label fx:id="lblUltimoRegistro" text="Último turno registrado: —" styleClass="texto-secundario"/>
                     </HBox>
                 </VBox>
+                    <Separator orientation="VERTICAL"/>
+
+                    <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                        <Label text="Cancelar turno pendiente por ID" styleClass="titulo-modulo"/>
+                        <HBox spacing="10.0" alignment="CENTER_LEFT">
+                            <TextField fx:id="txtIdCancelar" promptText="Ej. T-001 (o seleccione de la fila)"
+                                       HBox.hgrow="ALWAYS" styleClass="campo-texto"/>
+                            <Button fx:id="btnCancelarTurno" text="Cancelar" onAction="#alCancelarTurno"
+                                    styleClass="boton-peligro"/>
+                        </HBox>
+                    </VBox>
                 </HBox>
                 <VBox fx:id="seccionFila" spacing="8.0" VBox.vgrow="ALWAYS" styleClass="panel-modulo">
                     <HBox alignment="CENTER_LEFT" spacing="10.0">

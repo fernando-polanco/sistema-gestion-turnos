@@ -92,6 +92,8 @@ public class SgtController {
     private Button btnRegistrarTurno;
     @FXML
     private Label lblUltimoRegistro;
+    @FXML
+    private TextField txtIdCancelar;
 
     @FXML
     private Label lblConteoFila;
@@ -156,6 +158,9 @@ public class SgtController {
     @FXML
     public void initialize() {
         configurarColumnasFila();
+
+        configurarSeleccionFila();
+
         sincronizarVistas();
         mostrarMensajeBanner(TipoBanner.INFO, "INICIO", mensajeInicial);
     }
@@ -199,8 +204,52 @@ public class SgtController {
         asignarSiguiente(IdVentanilla.V03);
     }
 
+    @FXML
+    public void alFinalizarV01() {
+        finalizarAtencion(IdVentanilla.V01);
+    }
+
+    @FXML
+    public void alFinalizarV02() {
+        finalizarAtencion(IdVentanilla.V02);
+    }
+
+    @FXML
+    public void alFinalizarV03() {
+        finalizarAtencion(IdVentanilla.V03);
+    }
+
+    @FXML
+    public void alCancelarTurno() {
+        String idIngresado = txtIdCancelar.getText();
+        ResultadoOperacion<Turno> consulta = servicio.consultarTurno(idIngresado);
+
+        if (consulta instanceof Confirmed<Turno>(Turno turno, String ignored)
+                && turno.estado() == EstadoTurno.EN_ESPERA) {
+            boolean confirmado = confirmadorCancelacion.confirmar(turno);
+            if (!confirmado) {
+                mostrarMensajeBanner(
+                        TipoBanner.INFO,
+                        "CANCELACIÓN ABORTADA",
+                        "La cancelación del turno " + turno.id()
+                                + " fue cancelada por el operador. El turno permanece en espera."
+                );
+                return;
+            }
+        }
+
+        ResultadoOperacion<Turno> resultado = servicio.cancelarTurno(idIngresado);
+        procesarResultadoOperacion(resultado, turno -> txtIdCancelar.clear());
+    }
+
     private void asignarSiguiente(IdVentanilla ventanilla) {
         ResultadoOperacion<Turno> resultado = servicio.asignarSiguienteTurno(ventanilla);
+        procesarResultadoOperacion(resultado, turno -> {
+        });
+    }
+
+    private void finalizarAtencion(IdVentanilla ventanilla) {
+        ResultadoOperacion<Turno> resultado = servicio.finalizarAtencion(ventanilla);
         procesarResultadoOperacion(resultado, turno -> {
         });
     }
@@ -292,6 +341,14 @@ public class SgtController {
                 new SimpleStringProperty(FORMATO_FECHA_UI.format(dato.getValue().fechaHoraRegistro())));
         colFilaEstado.setCellValueFactory(dato ->
                 new SimpleStringProperty(dato.getValue().estado().etiqueta()));
+    }
+
+    private void configurarSeleccionFila() {
+        tblFilaEspera.getSelectionModel().selectedItemProperty().addListener((obs, anterior, seleccionado) -> {
+            if (seleccionado != null) {
+                txtIdCancelar.setText(seleccionado.id());
+            }
+        });
     }
 
     private void manejarFalloPersistencia(String mensaje) {
