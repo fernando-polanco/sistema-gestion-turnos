@@ -1,0 +1,15 @@
+.idea/
+*.iml
+.vscode/
+
+.DS_Store
+Thumbs.db
+
+target/
+out/
+*.log
+
+datos/
+
+JIRA.md
+REQUISITOS.md
