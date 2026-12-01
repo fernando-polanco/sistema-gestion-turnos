@@ -16,8 +16,9 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Servicio de aplicación que orquesta los casos de uso RF-01 a RF-12 sobre el motor de
- * dominio ({@link GestorTurnos}) y el puerto de persistencia ({@link TurnoRepository}).
+ * Servicio de aplicación que orquesta los casos de uso sobre el motor de dominio
+ * ({@link GestorTurnos}) y el puerto de persistencia ({@link TurnoRepository}),
+ * incluyendo la asignación automática en orden FIFO con prioridad {@code V01 > V02 > V03}.
  *
  * <p>Devuelve resultados tipados ({@link Confirmed}, {@link Rejected}, {@link PersistenceFailed})
  * con mensajes centralizados en español y garantiza que, ante rechazos de dominio o fallos de
@@ -158,14 +159,18 @@ public final class TurnoService {
     }
 
     /**
-     * RF-02 / RF-11 / RF-12: Registra un nuevo turno en espera y persiste el cambio de forma atómica.
+     * RF-02 / RF-11 / RF-12: Registra un nuevo turno, lo asigna automáticamente a la primera
+     * ventanilla libre según prioridad ({@code V01 > V02 > V03}) o lo coloca al final de la fila
+     * FIFO si las tres están ocupadas, y persiste el cambio de forma atómica.
      *
-     * @return {@link Confirmed} con el turno creado o {@link PersistenceFailed} si falla el guardado.
+     * @return {@link Confirmed} con el estado resultante del turno o {@link PersistenceFailed}
+     *         si falla el guardado.
      */
     public synchronized ResultadoOperacion<Turno> registrarTurno() {
         return ejecutarOperacionPersistente(
                 "registrar turno",
                 gestor::registrarTurno,
+                Function.identity(),
                 MensajesAplicacion::turnoRegistrado
         );
     }
@@ -181,38 +186,9 @@ public final class TurnoService {
     }
 
     /**
-     * RF-04 / RF-05 / RF-11 / RF-12: Asigna el siguiente turno FIFO a la ventanilla indicada
-     * e inicia inmediatamente su atención, persistiendo el cambio de forma atómica.
-     *
-     * @param idVentanilla ventanilla libre desde la que se solicita la asignación.
-     * @return {@link Confirmed} con el turno en atención, {@link Rejected} si la ventanilla está
-     *         ocupada, es nula o la fila está vacía, o {@link PersistenceFailed} si falla el guardado.
-     */
-    public synchronized ResultadoOperacion<Turno> asignarSiguienteTurno(IdVentanilla idVentanilla) {
-        return ejecutarOperacionPersistente(
-                "asignar siguiente turno",
-                () -> gestor.asignarSiguienteTurno(idVentanilla),
-                MensajesAplicacion::turnoAsignado
-        );
-    }
-
-    /**
-     * RF-04 / RF-05 / RNF-S04: Valida el código textual de ventanilla y asigna el siguiente turno FIFO.
-     *
-     * @param codigoVentanilla código textual de la ventanilla ({@code V01}, {@code V02} o {@code V03}).
-     * @return {@link Confirmed}, {@link Rejected} o {@link PersistenceFailed}.
-     */
-    public synchronized ResultadoOperacion<Turno> asignarSiguienteTurno(String codigoVentanilla) {
-        return ejecutarOperacionPersistente(
-                "asignar siguiente turno",
-                () -> gestor.asignarSiguienteTurno(IdVentanilla.desdeTexto(codigoVentanilla)),
-                MensajesAplicacion::turnoAsignado
-        );
-    }
-
-    /**
      * RF-06 / RF-07 / RF-11 / RF-12: Finaliza la atención del turno activo en la ventanilla
-     * seleccionada y la libera, persistiendo el cambio de forma atómica.
+     * seleccionada, la libera y, si hay turnos en espera, asigna automáticamente el siguiente
+     * en orden FIFO respetando la prioridad {@code V01 > V02 > V03}. Persiste todo de forma atómica.
      *
      * @param idVentanilla ventanilla cuya atención se desea finalizar.
      * @return {@link Confirmed} con el turno atendido, {@link Rejected} si la ventanilla está libre
@@ -221,13 +197,18 @@ public final class TurnoService {
     public synchronized ResultadoOperacion<Turno> finalizarAtencion(IdVentanilla idVentanilla) {
         return ejecutarOperacionPersistente(
                 "finalizar atención",
-                () -> gestor.finalizarAtencion(idVentanilla),
-                MensajesAplicacion::atencionFinalizada
+                () -> gestor.finalizarAtencionYAsignar(idVentanilla),
+                GestorTurnos.ResultadoFinalizacion::turnoFinalizado,
+                resultado -> MensajesAplicacion.atencionFinalizada(
+                        resultado.turnoFinalizado(),
+                        resultado.turnoAsignado()
+                )
         );
     }
 
     /**
-     * RF-06 / RF-07 / RNF-S04: Valida el código textual de ventanilla y finaliza su atención activa.
+     * RF-06 / RF-07 / RNF-S04: Valida el código textual de ventanilla, finaliza su atención activa
+     * y asigna automáticamente el siguiente turno FIFO disponible.
      *
      * @param codigoVentanilla código textual de la ventanilla ({@code V01}, {@code V02} o {@code V03}).
      * @return {@link Confirmed}, {@link Rejected} o {@link PersistenceFailed}.
@@ -235,8 +216,12 @@ public final class TurnoService {
     public synchronized ResultadoOperacion<Turno> finalizarAtencion(String codigoVentanilla) {
         return ejecutarOperacionPersistente(
                 "finalizar atención",
-                () -> gestor.finalizarAtencion(IdVentanilla.desdeTexto(codigoVentanilla)),
-                MensajesAplicacion::atencionFinalizada
+                () -> gestor.finalizarAtencionYAsignar(IdVentanilla.desdeTexto(codigoVentanilla)),
+                GestorTurnos.ResultadoFinalizacion::turnoFinalizado,
+                resultado -> MensajesAplicacion.atencionFinalizada(
+                        resultado.turnoFinalizado(),
+                        resultado.turnoAsignado()
+                )
         );
     }
 
@@ -252,6 +237,7 @@ public final class TurnoService {
         return ejecutarOperacionPersistente(
                 "cancelar turno",
                 () -> gestor.cancelarTurno(idTurno),
+                Function.identity(),
                 MensajesAplicacion::turnoCancelado
         );
     }
@@ -337,13 +323,14 @@ public final class TurnoService {
         }
     }
 
-    private ResultadoOperacion<Turno> ejecutarOperacionPersistente(
+    private <T> ResultadoOperacion<Turno> ejecutarOperacionPersistente(
             String nombreAccion,
-            Supplier<Turno> accionDominio,
-            Function<Turno, String> mensajeExito
+            Supplier<T> accionDominio,
+            Function<T, Turno> extractorTurno,
+            Function<T, String> mensajeExito
     ) {
         EstadoPersistido respaldoMemoria = EstadoPersistido.desde(gestor);
-        final Turno resultadoDominio;
+        final T resultadoDominio;
         try {
             resultadoDominio = accionDominio.get();
         } catch (ExcepcionDominio e) {
@@ -352,7 +339,7 @@ public final class TurnoService {
 
         try {
             repositorio.guardar(gestor);
-            return new Confirmed<>(resultadoDominio, mensajeExito.apply(resultadoDominio));
+            return new Confirmed<>(extractorTurno.apply(resultadoDominio), mensajeExito.apply(resultadoDominio));
         } catch (RuntimeException e) {
             restaurarMemoria(respaldoMemoria);
             return new PersistenceFailed<>(
