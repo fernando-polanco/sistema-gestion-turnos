@@ -65,6 +65,31 @@ public class SgtController {
     private Label lblTipoMensaje;
     @FXML
     private Label lblMensajeOperacion;
+
+    @FXML
+    private VBox cardV01;
+    @FXML
+    private Label lblEstadoV01;
+    @FXML
+    private Label lblTurnoV01;
+    @FXML
+    private Button btnAsignarV01;
+
+    @FXML
+    private VBox cardV02;
+    @FXML
+    private Label lblEstadoV02;
+    @FXML
+    private Label lblTurnoV02;
+
+    @FXML
+    private VBox cardV03;
+    @FXML
+    private Label lblEstadoV03;
+    @FXML
+    private Label lblTurnoV03;
+
+    private EstadoSistema ultimoEstado;
     /**
      * Crea el controlador usando diálogos modales JavaFX para confirmación y errores críticos.
      *
@@ -113,8 +138,64 @@ public class SgtController {
 
     @FXML
     public void initialize() {
+        sincronizarVistas();
         mostrarMensajeBanner(TipoBanner.INFO, "INICIO", mensajeInicial);
     }
+    private void sincronizarVistas() {
+        ResultadoOperacion<EstadoSistema> consulta = servicio.consultarEstadoSistema();
+        if (consulta instanceof Confirmed<EstadoSistema>(EstadoSistema estado, String ignored)) {
+            aplicarEstadoEnVistas(estado);
+        }
+    }
+    private void aplicarEstadoEnVistas(EstadoSistema estado) {
+        this.ultimoEstado = estado;
+
+        for (Ventanilla ventanilla : estado.ventanillas()) {
+            actualizarTarjetaVentanilla(ventanilla);
+        }
+    }
+
+    private void actualizarTarjetaVentanilla(Ventanilla ventanilla) {
+        VBox tarjeta;
+        Label lblEstado;
+        Label lblTurno;
+
+        switch (ventanilla.id()) {
+            case V01 -> {
+                tarjeta = cardV01;
+                lblEstado = lblEstadoV01;
+                lblTurno = lblTurnoV01;
+            }
+            case V02 -> {
+                tarjeta = cardV02;
+                lblEstado = lblEstadoV02;
+                lblTurno = lblTurnoV02;
+            }
+            case V03 -> {
+                tarjeta = cardV03;
+                lblEstado = lblEstadoV03;
+                lblTurno = lblTurnoV03;
+            }
+            default -> throw new IllegalStateException("Ventanilla no esperada: " + ventanilla.id());
+        }
+
+        tarjeta.getStyleClass().removeAll("ventanilla-libre", "ventanilla-ocupada");
+        lblEstado.getStyleClass().removeAll("estado-libre", "estado-ocupada");
+
+        if (ventanilla.estaOcupada()) {
+            Turno actual = ventanilla.turnoActual();
+            tarjeta.getStyleClass().add("ventanilla-ocupada");
+            lblEstado.getStyleClass().add("estado-ocupada");
+            lblEstado.setText(actual.estado().etiqueta());
+            lblTurno.setText("Turno: " + actual.id() + " (sec. " + actual.secuencia() + ")");
+        } else {
+            tarjeta.getStyleClass().add("ventanilla-libre");
+            lblEstado.getStyleClass().add("estado-libre");
+            lblEstado.setText("Libre");
+            lblTurno.setText("Sin turno asignado");
+        }
+    }
+
     private void mostrarMensajeBanner(TipoBanner tipo, String etiqueta, String mensaje) {
         bannerMensaje.getStyleClass().removeAll(
                 "banner-info", "banner-exito", "banner-rechazo", "banner-error");

@@ -64,6 +64,43 @@
                     <padding>
                         <Insets top="14.0" right="18.0" bottom="16.0" left="18.0"/>
                     </padding>
+                <VBox fx:id="seccionVentanillas" spacing="8.0" styleClass="panel-modulo">
+                <Label text="Ventanillas de atención (V01 – V03)" styleClass="titulo-modulo"/>
+                <HBox spacing="14.0">
+                <VBox fx:id="cardV01" spacing="8.0" HBox.hgrow="ALWAYS" styleClass="tarjeta-ventanilla, ventanilla-libre">
+                    <HBox alignment="CENTER_LEFT" spacing="8.0">
+                        <Label text="V01" styleClass="nombre-ventanilla"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblEstadoV01" text="Libre" styleClass="badge-estado, estado-libre"/>
+                    </HBox>
+                    <Label fx:id="lblTurnoV01" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
+                    <HBox spacing="8.0">
+                    </HBox>
+                </VBox>
+
+                <VBox fx:id="cardV02" spacing="8.0" HBox.hgrow="ALWAYS" styleClass="tarjeta-ventanilla, ventanilla-libre">
+                    <HBox alignment="CENTER_LEFT" spacing="8.0">
+                        <Label text="V02" styleClass="nombre-ventanilla"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblEstadoV02" text="Libre" styleClass="badge-estado, estado-libre"/>
+                    </HBox>
+                    <Label fx:id="lblTurnoV02" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
+                    <HBox spacing="8.0">
+                    </HBox>
+                </VBox>
+
+                <VBox fx:id="cardV03" spacing="8.0" HBox.hgrow="ALWAYS" styleClass="tarjeta-ventanilla, ventanilla-libre">
+                    <HBox alignment="CENTER_LEFT" spacing="8.0">
+                        <Label text="V03" styleClass="nombre-ventanilla"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblEstadoV03" text="Libre" styleClass="badge-estado, estado-libre"/>
+                    </HBox>
+                    <Label fx:id="lblTurnoV03" text="Sin turno asignado" styleClass="detalle-ventanilla"/>
+                    <HBox spacing="8.0">
+                    </HBox>
+                </VBox>
+                </HBox>
+                </VBox>
                 </VBox>
             </Tab>
         </TabPane>
