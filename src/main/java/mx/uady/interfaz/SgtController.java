@@ -89,6 +89,19 @@ public class SgtController {
     @FXML
     private Label lblTurnoV03;
 
+    @FXML
+    private Label lblConteoFila;
+    @FXML
+    private TableView<Turno> tblFilaEspera;
+    @FXML
+    private TableColumn<Turno, String> colFilaSecuencia;
+    @FXML
+    private TableColumn<Turno, String> colFilaId;
+    @FXML
+    private TableColumn<Turno, String> colFilaFecha;
+    @FXML
+    private TableColumn<Turno, String> colFilaEstado;
+
     private EstadoSistema ultimoEstado;
     /**
      * Crea el controlador usando diálogos modales JavaFX para confirmación y errores críticos.
@@ -138,8 +151,15 @@ public class SgtController {
 
     @FXML
     public void initialize() {
+        configurarColumnasFila();
         sincronizarVistas();
         mostrarMensajeBanner(TipoBanner.INFO, "INICIO", mensajeInicial);
+    }
+
+    @FXML
+    public void alIrAFila() {
+        tabPrincipal.getSelectionModel().select(tabOperacion);
+        tblFilaEspera.requestFocus();
     }
     private void sincronizarVistas() {
         ResultadoOperacion<EstadoSistema> consulta = servicio.consultarEstadoSistema();
@@ -153,6 +173,10 @@ public class SgtController {
         for (Ventanilla ventanilla : estado.ventanillas()) {
             actualizarTarjetaVentanilla(ventanilla);
         }
+        List<Turno> fila = estado.filaEspera();
+        tblFilaEspera.setItems(FXCollections.observableArrayList(fila));
+        lblConteoFila.setText(fila.size() + " turno(s) en espera");
+
     }
 
     private void actualizarTarjetaVentanilla(Ventanilla ventanilla) {
@@ -195,6 +219,18 @@ public class SgtController {
             lblTurno.setText("Sin turno asignado");
         }
     }
+    
+    private void configurarColumnasFila() {
+        colFilaSecuencia.setCellValueFactory(dato ->
+                new SimpleStringProperty(String.valueOf(dato.getValue().secuencia())));
+        colFilaId.setCellValueFactory(dato ->
+                new SimpleStringProperty(dato.getValue().id()));
+        colFilaFecha.setCellValueFactory(dato ->
+                new SimpleStringProperty(FORMATO_FECHA_UI.format(dato.getValue().fechaHoraRegistro())));
+        colFilaEstado.setCellValueFactory(dato ->
+                new SimpleStringProperty(dato.getValue().estado().etiqueta()));
+    }
+
 
     private void mostrarMensajeBanner(TipoBanner tipo, String etiqueta, String mensaje) {
         bannerMensaje.getStyleClass().removeAll(

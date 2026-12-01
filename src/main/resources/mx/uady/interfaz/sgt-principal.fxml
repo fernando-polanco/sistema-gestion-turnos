@@ -40,6 +40,7 @@
 
             <HBox spacing="8.0" alignment="CENTER_LEFT" styleClass="barra-navegacion">
                 <Label text="Módulos:" styleClass="etiqueta-nav"/>
+                <Button fx:id="btnNavFila" text="Fila de espera" onAction="#alIrAFila" styleClass="boton-nav"/>
             </HBox>
 
             <HBox fx:id="bannerMensaje" alignment="CENTER_LEFT" spacing="10.0" styleClass="banner-mensaje, banner-info">
@@ -99,10 +100,32 @@
                     <HBox spacing="8.0">
                     </HBox>
                 </VBox>
-                </HBox>
+           </HBox>
+        </VBox>
+        </VBox>
+                <VBox fx:id="seccionFila" spacing="8.0" VBox.vgrow="ALWAYS" styleClass="panel-modulo">
+                    <HBox alignment="CENTER_LEFT" spacing="10.0">
+                        <Label text="Fila de espera (orden FIFO por secuencia)" styleClass="titulo-modulo"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblConteoFila" text="0 turno(s) en espera" styleClass="texto-secundario"/>
+                    </HBox>
+
+                    <TableView fx:id="tblFilaEspera" VBox.vgrow="ALWAYS" styleClass="tabla-datos">
+                        <placeholder>
+                            <Label text="No hay turnos en espera actualmente."/>
+                        </placeholder>
+                        <columns>
+                            <TableColumn fx:id="colFilaSecuencia" text="Secuencia" prefWidth="110.0"/>
+                            <TableColumn fx:id="colFilaId" text="ID de turno" prefWidth="150.0"/>
+                            <TableColumn fx:id="colFilaFecha" text="Fecha y hora de registro" prefWidth="260.0"/>
+                            <TableColumn fx:id="colFilaEstado" text="Estado" prefWidth="160.0"/>
+                        </columns>
+                        <columnResizePolicy>
+                            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                        </columnResizePolicy>
+                    </TableView>
                 </VBox>
-                </VBox>
-            </Tab>
+        </Tab>
         </TabPane>
     </center>
 </BorderPane>
