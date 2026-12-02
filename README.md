@@ -16,6 +16,14 @@ Para desarrollar este proyecto nos apoyamos de la herramienta [Jira](https://con
 
 ---
 
+## Historial de control de versiones
+
+Usamos Git/GitHub para el manejo de control de versiones.
+
+Link al repositorio [sistema-gestion-turnos](https://github.com/fernando-polanco/sistema-gestion-turnos).
+
+---
+
 ## Requisitos del entorno
 - **JDK 21** (con soporte de escritorio para JavaFX 21)
 - **Apache Maven 3.9+**
