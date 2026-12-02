@@ -92,3 +92,5 @@ Documento de trazabilidad (`SCRUM-11`, `SCRUM-57`, `v1.0.0`) que relaciona los i
    - En [`sgt-principal.fxml`](../src/main/resources/mx/uady/interfaz/sgt-principal.fxml#L43), la etiqueta de barra de navegación muestra `"Modulos:"` sin tilde en lugar de `"Módulos:"`.
 4. **Inutilización de la herramienta Figma:**
    - Se había propuesto usar la herramienta de diseño Figma para el diseño de la interfaz gráfica. En su lugar, se generó a partir de indicaciones para inteligencia artificial basadas en la descripción general del sistema, una paleta de colores definida y una descripción textual gráfica detallada. 
+5. **Inutilización de astah UML**
+   - Se había planteado usar el software de diagramación UML astah para la creación del diseño del sistema previo a implementarlo, sin embargo, se optó por pasar directamente a la construcción del mismo usando la organización y delegación de responsabilidades orientadas a código. 
