@@ -10,6 +10,12 @@ Aplicación de escritorio local para administrar una cola única de turnos unive
 
 ---
 
+## Gestion de responsabilidades
+
+Para desarrollar este proyecto nos apoyamos de la herramienta [Jira](https://construction-project.atlassian.net).
+
+---
+
 ## Requisitos del entorno
 - **JDK 21** (con soporte de escritorio para JavaFX 21)
 - **Apache Maven 3.9+**
@@ -22,6 +28,7 @@ Aplicación de escritorio local para administrar una cola única de turnos unive
 ```bash
 mvn clean test
 ```
+Ejecuta las **47 pruebas automatizadas** distribuidas en 10 suites (dominio, persistencia, aplicación, integración, rendimiento, interfaz JavaFX y arquitectura). Consulta las instrucciones detalladas, resultados y evidencias de casos normales, inválidos y límite en [docs/PRUEBAS.md](docs/PRUEBAS.md).
 
 ### 2. Empaquetar la versión `1.0.0`
 ```bash
@@ -48,11 +55,12 @@ mvn exec:java
 - `mx.uady.aplicacion`: servicio `TurnoService`, resultados tipados (`Confirmed`, `Rejected`, `PersistenceFailed`), `EstadoSistema` y catálogo centralizado de mensajes en español (`MensajesAplicacion`).
 - `mx.uady.interfaz`: aplicación JavaFX (`SgtApplication`), vista FXML y estilos CSS (`src/main/resources/mx/uady/interfaz/`), y controlador delgado (`SgtController`).
 
-Documentación técnica complementaria:
-- [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) — Arquitectura por capas e invariantes.
+### Documentación técnica complementaria
+- [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) — Arquitectura por capas e invariantes de dominio.
 - [docs/CONTRATO_CSV.md](docs/CONTRATO_CSV.md) — Esquema CSV, validación estricta y atomicidad.
-- [docs/MATRIZ_TRAZABILIDAD.md](docs/MATRIZ_TRAZABILIDAD.md) — Trazabilidad completa (`RF`, `RN`, `RD`, `RI`, `RNF`, `RC` y `CV-01`–`CV-10`).
-- [docs/REVISION_FINAL.md](docs/REVISION_FINAL.md) — Revisión final de código, alcance y oportunidades de mejora.
+- [docs/MATRIZ_TRAZABILIDAD.md](docs/MATRIZ_TRAZABILIDAD.md) — Matriz de cumplimiento de requisitos (`RF`, `RN`, `RNF`, `RI`, `RD`, `RC` y `CV-01`–`CV-10`) e **incumplimientos conocidos**.
+- [docs/PRUEBAS.md](docs/PRUEBAS.md) — Instrucciones de ejecución, resultados (`47/47`) y evidencias de casos normales, inválidos y límite.
+- [docs/REVISION_FINAL.md](docs/REVISION_FINAL.md) — Estándar de codificación (**Google Java Style Guide**), revisión final de calidad con hallazgos y oportunidades de refactorización (sin implementar).
 
 ---
 
@@ -79,5 +87,6 @@ Prioridades de atención, gestión dinámica de ventanillas, múltiples sedes, c
 
 ---
 
-## Desempeño (`RNF-P01`)
-Las pruebas automatizadas en [`RendimientoSistemaTest`](src/test/java/mx/uady/integracion/RendimientoSistemaTest.java) y [`RepositorioTurnosCsvTest`](src/test/java/mx/uady/persistencia/RepositorioTurnosCsvTest.java) verifican cargas de 200 turnos persistidos en Windows 11 / JDK 21 respondiendo por debajo de 2 segundos (`~1.1–1.2 s` incluyendo el conjunto completo de operaciones con guardado atómico y recarga).
+## Desempeño (`RNF-P01`) y estándar de código (`RNF-M02`)
+- **Desempeño:** Las pruebas automatizadas en [`RendimientoSistemaTest`](src/test/java/mx/uady/integracion/RendimientoSistemaTest.java) y [`RepositorioTurnosCsvTest`](src/test/java/mx/uady/persistencia/RepositorioTurnosCsvTest.java) verifican cargas de 200 turnos persistidos respondiendo por debajo de 2 segundos (`~1.1–1.2 s` en Windows 11 / JDK 21 y `0.401 s` en macOS / JDK 21 target).
+- **Estándar de codificación:** El proyecto toma como referencia **Google Java Style Guide**; las brechas detectadas en la auditoría final (indentación de 4 espacios, líneas > 100 columnas, agrupación de `import`, Javadoc en métodos auxiliares/FXML y ausencia de plugin Checkstyle) están documentadas en [docs/REVISION_FINAL.md](docs/REVISION_FINAL.md).
